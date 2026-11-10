@@ -12,6 +12,8 @@ import {
   Hourglass,
   Users
 } from 'lucide-react';
+import TaskScoreModal from '../../components/TaskScoreModal';
+import { getMockTaskScore } from '../../data/taskScores';
 
 export interface CourseLearningProps {
   onNavigate?: (view: string) => void;
@@ -33,6 +35,7 @@ export default function CourseLearning({
   isTrialOnly = false
 }: CourseLearningProps) {
   const [isUserMenuOpen, setIsUserMenuOpen] = useState(false);
+  const [scoreStep, setScoreStep] = useState<{ title: string; type: string } | null>(null);
 
   const defaultNlpSteps = [
     { id: '1-1', title: '1-1 任务1 NLTK预处理方法（教材）', type: 'book', tag: '图文', status: '已提交', isLastStudied: false, isLocked: false, icon: <FileText className="w-4 h-4 text-slate-400" /> },
@@ -147,7 +150,7 @@ export default function CourseLearning({
                         : (index % 2 === 1 ? 'bg-slate-50/70 border-slate-100' : 'bg-white border-slate-100')
                     } hover:border-blue-200 group`}
                   >
-                    <div className="flex items-center space-x-3 min-w-0">
+                    <div className="flex items-center space-x-3 min-w-0 mr-3">
                       <div className="shrink-0">{step.icon}</div>
                       <span className={`text-xs truncate ${stepStatus === '未开始' ? 'text-slate-500' : 'text-slate-800 font-medium'}`}>
                         {step.title}
@@ -172,12 +175,23 @@ export default function CourseLearning({
                       }`}>
                         {stepStatus}
                       </span>
+
+                      {stepStatus === '已提交' && !step.isLocked && !isTrialOnly && (
+                        <button
+                          type="button"
+                          onClick={() => setScoreStep({ title: step.title, type: step.type })}
+                          aria-haspopup="dialog"
+                          className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto border border-blue-500 text-blue-600 hover:bg-blue-50 text-xs px-3 py-1 rounded transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                        >
+                          查看评分
+                        </button>
+                      )}
                       
                       {step.isLocked ? (
                         <span className="text-[11px] text-slate-400 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded font-medium">
                           未购买锁定
                         </span>
-                      ) : isCompleted ? (
+                      ) : stepStatus === '已提交' ? (
                         <button 
                           type="button"
                           onClick={() => window.open('/?view=course-study', '_blank')}
@@ -282,6 +296,14 @@ export default function CourseLearning({
           </div>
         </div>
       </div>
+      {scoreStep && (
+        <TaskScoreModal
+          taskTitle={scoreStep.title}
+          courseName={courseName}
+          result={getMockTaskScore(scoreStep.type)}
+          onClose={() => setScoreStep(null)}
+        />
+      )}
     </div>
   );
 

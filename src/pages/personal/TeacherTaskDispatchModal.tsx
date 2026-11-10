@@ -225,6 +225,7 @@ export interface TaskDispatchModalProps {
     chaptersCount: number;
     taskType: '实训任务' | '练习任务' | '考试任务';
     duration: number;
+    allowStudentViewScore: boolean;
   }) => void;
 }
 
@@ -256,6 +257,7 @@ export default function TeacherTaskDispatchModal({
   const [taskDeadline, setTaskDeadline] = useState('2026-10-31 23:59');
   const [dispatchTaskName, setDispatchTaskName] = useState('');
   const [dispatchTaskType, setDispatchTaskType] = useState<'实训任务' | '练习任务' | '考试任务'>('实训任务');
+  const [allowStudentViewScore, setAllowStudentViewScore] = useState(false);
 
   // 教学章节树形状态
   const [chapterProjects, setChapterProjects] = useState<ChapterProjectNode[]>([]);
@@ -275,6 +277,7 @@ export default function TeacherTaskDispatchModal({
       setTimeType('duration');
       setTaskDuration('1000');
       setDispatchTaskType('实训任务');
+      setAllowStudentViewScore(false);
 
       // 初始化章节树
       setChapterProjects(generateChapterProjects(activeCourse));
@@ -399,7 +402,8 @@ export default function TeacherTaskDispatchModal({
         studentGroup: selectedStudentGroup,
         chaptersCount: selectedChaptersCount,
         taskType: dispatchTaskType,
-        duration: parseInt(taskDuration, 10) || 1000
+        duration: parseInt(taskDuration, 10) || 1000,
+        allowStudentViewScore
       });
     }
 
@@ -609,6 +613,30 @@ export default function TeacherTaskDispatchModal({
                 </select>
                 <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
               </div>
+            </div>
+
+            {/* 学生评分查看权限 */}
+            <div className="flex items-center justify-between gap-4 rounded-lg border border-slate-200 bg-slate-50/70 px-3.5 py-3">
+              <div>
+                <label htmlFor="allow-student-view-score" className="block text-xs font-medium text-slate-700 cursor-pointer">
+                  允许学生查看评分
+                </label>
+                <p id="student-view-score-description" className="mt-1 text-[11px] text-slate-500">
+                  默认关闭，开启后学生可查看本任务的评分。
+                </p>
+              </div>
+              <button
+                id="allow-student-view-score"
+                type="button"
+                role="switch"
+                aria-label="允许学生查看评分"
+                aria-checked={allowStudentViewScore}
+                aria-describedby="student-view-score-description"
+                onClick={() => setAllowStudentViewScore(prev => !prev)}
+                className={`relative inline-flex h-5 w-9 shrink-0 cursor-pointer items-center rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 ${allowStudentViewScore ? 'bg-blue-600' : 'bg-slate-300'}`}
+              >
+                <span className={`inline-block h-4 w-4 transform rounded-full bg-white shadow-sm transition-transform ${allowStudentViewScore ? 'translate-x-[18px]' : 'translate-x-0.5'}`} />
+              </button>
             </div>
           </div>
 

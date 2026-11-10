@@ -42,6 +42,7 @@ export interface TaskItem {
   duration: number; // 分钟
   submittedCount: number;
   totalCount: number;
+  allowStudentViewScore?: boolean;
 }
 
 // 模拟截图中的真实数据（10 条记录）
@@ -1049,7 +1050,7 @@ export default function TeacherTeaching() {
         onClose={() => setIsDispatchModalOpen(false)}
         initialCourseTitle={selectedCourseResource}
         availableCourseTitles={COURSE_SELECT_OPTIONS}
-        onDispatchSuccess={({ taskName, targetClass, chaptersCount, courseTitle, taskType, duration, studentGroup }) => {
+        onDispatchSuccess={({ taskName, targetClass, chaptersCount, courseTitle, taskType, duration, studentGroup, allowStudentViewScore }) => {
           const newTask: TaskItem = {
             id: Date.now().toString(),
             name: taskName,
@@ -1066,6 +1067,7 @@ export default function TeacherTeaching() {
               : 'AI学伴产品',
             duration: duration || 1000,
             submittedCount: 0,
+            allowStudentViewScore,
             totalCount: studentGroup.includes('28人')
               ? 28
               : studentGroup.includes('32人')

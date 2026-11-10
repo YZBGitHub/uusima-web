@@ -15,6 +15,8 @@ import {
   Check,
   User
 } from 'lucide-react';
+import TaskScoreModal from '../../components/TaskScoreModal';
+import { getMockTaskScore } from '../../data/taskScores';
 
 // ======================= 数据类型定义 =======================
 export interface CourseTaskItem {
@@ -283,6 +285,7 @@ export interface StudentStudiesProps {
 }
 
 export default function StudentStudies({ onNavigate, onStartStudy }: StudentStudiesProps) {
+  const [scoreTask, setScoreTask] = useState<{ name: string; type: string; courseName: string } | null>(null);
   // ======================= 顶层 Tab：我学的课 / 我的任务 =======================
   const [activeMainTab, setActiveMainTab] = useState<'courses' | 'tasks'>('courses');
 
@@ -660,7 +663,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
 
                         {/* 最近任务卡片（重点交互：可直接点击快速跳转学习） */}
                         <div
-                          onClick={() => handleContinueStudy(latestTask?.id, latestTask?.name, course.title, latestTask?.progress === 100)}
+                          onClick={() => handleContinueStudy(latestTask?.id, latestTask?.name, course.name, latestTask?.progress === 100)}
                           className="p-2.5 rounded-lg bg-blue-50/60 hover:bg-blue-100/70 border border-blue-100/80 transition-all cursor-pointer group/quick"
                           title="点击快速继续该任务学习"
                         >
@@ -668,7 +671,20 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
                             <span className="text-[10px] px-1.5 py-0.2 rounded bg-blue-600 text-white font-medium">
                               {latestTask?.typeName || '任务'}
                             </span>
-                            <div className="flex items-center text-[10px] text-blue-600 font-medium group-hover/quick:translate-x-0.5 transition-transform">
+                            <div className="flex items-center gap-2 text-[10px] text-blue-600 font-medium group-hover/quick:translate-x-0.5 transition-transform">
+                              {latestTask?.status === 'completed' && (
+                                <button
+                                  type="button"
+                                  aria-haspopup="dialog"
+                                  onClick={event => {
+                                    event.stopPropagation();
+                                    setScoreTask({ ...latestTask, courseName: course.name });
+                                  }}
+                                  className="opacity-0 pointer-events-none group-hover/quick:opacity-100 group-hover/quick:pointer-events-auto group-focus-within/quick:opacity-100 group-focus-within/quick:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto rounded border border-blue-300 bg-white px-1.5 py-0.5 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                >
+                                  查看评分
+                                </button>
+                              )}
                               <span>快速去学习</span>
                               <Play className="w-2.5 h-2.5 ml-1 fill-current" />
                             </div>
@@ -689,15 +705,28 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
                             {course.tasks.slice(0, 5).map((task, idx) => (
                               <div
                                 key={task.id}
-                                onClick={() => handleContinueStudy(task.id, task.name, course.title, task.progress === 100)}
-                                className="flex items-center justify-between px-2 py-1 rounded bg-slate-50 hover:bg-blue-50 text-[11px] text-slate-600 hover:text-blue-600 cursor-pointer transition-colors"
+                                onClick={() => handleContinueStudy(task.id, task.name, course.name, task.progress === 100)}
+                                className="group/score flex items-center justify-between gap-2 px-2 py-1 rounded bg-slate-50 hover:bg-blue-50 text-[11px] text-slate-600 hover:text-blue-600 cursor-pointer transition-colors"
                               >
                                 <span className="truncate pr-1">
                                   {idx + 1}. {task.name}
                                 </span>
-                                <span className="shrink-0 text-[10px] text-slate-400">
-                                  {task.progress}%
-                                </span>
+                                <div className="flex shrink-0 items-center gap-2">
+                                  {task.status === 'completed' && (
+                                    <button
+                                      type="button"
+                                      aria-haspopup="dialog"
+                                      onClick={event => {
+                                        event.stopPropagation();
+                                        setScoreTask({ ...task, courseName: course.name });
+                                      }}
+                                      className="opacity-0 pointer-events-none group-hover/score:opacity-100 group-hover/score:pointer-events-auto group-focus-within/score:opacity-100 group-focus-within/score:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto rounded border border-blue-300 bg-white px-1.5 py-0.5 text-blue-600 hover:bg-blue-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
+                                    >
+                                      查看评分
+                                    </button>
+                                  )}
+                                  <span className="text-[10px] text-slate-400">{task.progress}%</span>
+                                </div>
                               </div>
                             ))}
                           </div>
@@ -1044,7 +1073,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
                   </th>
                   <th className="py-3 px-4 w-36">完成进度</th>
                   <th className="py-3 px-4 w-36">最近学习时间</th>
-                  <th className="py-3 px-4 w-24 text-center">操作</th>
+                  <th className="py-3 px-4 w-44 text-center">操作</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-xs text-slate-700">
@@ -1139,7 +1168,18 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
                         </td>
 
                         {/* 操作按钮 */}
-                        <td className="py-3.5 px-4 text-center">
+                        <td className="py-3.5 px-4 text-center whitespace-nowrap">
+                          <div className="flex items-center justify-end gap-2">
+                          {row.status === 'completed' && (
+                            <button
+                              type="button"
+                              onClick={() => setScoreTask({ name: row.name, type: row.type, courseName: row.courseName })}
+                              aria-haspopup="dialog"
+                              className="opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto group-focus-within:opacity-100 group-focus-within:pointer-events-auto [@media(hover:none)]:opacity-100 [@media(hover:none)]:pointer-events-auto px-3 py-1 rounded border border-blue-500 text-xs font-medium text-blue-600 hover:bg-blue-50 transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2"
+                            >
+                              查看评分
+                            </button>
+                          )}
                           <button
                             type="button"
                             onClick={() => handleContinueStudy(row.id, row.name, row.courseName, row.progress === 100 || row.status === 'completed')}
@@ -1151,6 +1191,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
                           >
                             {row.status === 'completed' || row.progress === 100 ? '查看' : row.status === 'in_progress' ? '继续学习' : '开始学习'}
                           </button>
+                          </div>
                         </td>
                       </tr>
                     );
@@ -1240,6 +1281,14 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
       </div>
     )}
 
+    {scoreTask && (
+      <TaskScoreModal
+        taskTitle={scoreTask.name}
+        courseName={scoreTask.courseName}
+        result={getMockTaskScore(scoreTask.type)}
+        onClose={() => setScoreTask(null)}
+      />
+    )}
   </div>
 );
 }
