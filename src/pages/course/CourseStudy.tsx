@@ -71,6 +71,11 @@ import {
   PanelTopOpen,
   BookOpen
 } from 'lucide-react';
+import type { GeneratedCoursePlan } from './TeacherCourseManagement/aiCourseModel';
+import CourseStudyTaskPreview from './CourseStudyTaskPreview';
+import CourseExperimentExample from './study/CourseExperimentExample';
+import AiCourseTaskContent from './TeacherCourseManagement/AiCourseTaskContent';
+import { createCourseExampleTask } from '../../data/courseStudyExamples';
 
 // 四叶彩色气泡章节徽标（高精度还原截图）
 const ChapterBubbleIcon = () => (
@@ -768,7 +773,7 @@ interface LabToolItem {
 
 // 实验工具卡片组件（100%还原用户截图）
 const LabToolCard: React.FC<{ tool: LabToolItem; onEnter: (tool: LabToolItem) => void }> = ({ tool, onEnter }) => (
-  <div className="w-[380px] bg-white rounded-xl border border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 p-6 flex flex-col justify-between relative group">
+  <div className="w-full max-w-[380px] min-w-0 bg-white rounded-xl border border-slate-200/90 shadow-[0_4px_20px_rgba(0,0,0,0.03)] hover:shadow-[0_8px_30px_rgba(0,0,0,0.08)] transition-all duration-200 p-6 flex flex-col justify-between relative group">
     {/* 顶部：左侧图标 + 右侧类型徽标 */}
     <div className="flex items-start justify-between mb-4">
       {tool.iconType === 'simulation' ? (
@@ -904,7 +909,20 @@ const ReportMarkdownPreview: React.FC<{ content: string }> = ({ content }) => {
   );
 };
 
-export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string) => void }) {
+export interface CourseStudyProps {
+  onNavigate?: (view: string) => void;
+  embedded?: boolean;
+  courseId?: number | string;
+  coursePlan?: GeneratedCoursePlan | null;
+  activeTaskId?: string;
+  onActiveTaskChange?: (taskId: string) => void;
+}
+
+export default function CourseStudy({ onNavigate, embedded = false, courseId, coursePlan = null, activeTaskId, onActiveTaskChange }: CourseStudyProps) {
+  const studyContainerRef = useRef<HTMLDivElement>(null);
+  const liveSteps = coursePlan?.chapters.flatMap(chapter => chapter.tasks) || [];
+  const getStudyWidth = () => embedded ? studyContainerRef.current?.clientWidth || window.innerWidth : window.innerWidth;
+
   // 浮动抽屉激活状态：'directory'(目录) | 'notes'(笔记) | 'ai'(AI学伴) | null
   const [floatingDrawer, setFloatingDrawer] = useState<'directory' | 'notes' | 'ai' | null>('directory');
   
@@ -912,10 +930,10 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   const [isResourceOpen, setIsResourceOpen] = useState<boolean>(false);
   
   // 浮动窗口宽度控制（支持横向拖拽改变大小，用于目录、笔记抽屉）
-  const [drawerWidth, setDrawerWidth] = useState<number>(420);
+  const [drawerWidth, setDrawerWidth] = useState<number>(embedded ? 320 : 420);
   
   // 资源面板宽度控制（与右侧内容共享界面并排展示，支持拖拽改变左右两块内容占比，默认 460px）
-  const [resourcePanelWidth, setResourcePanelWidth] = useState<number>(460);
+  const [resourcePanelWidth, setResourcePanelWidth] = useState<number>(embedded ? 300 : 460);
   const [isDraggingResource, setIsDraggingResource] = useState<boolean>(false);
   
   // 资源面板内 4 个 Tab：'text'(图文) | 'video'(视频) | 'manual'(手册) | 'file'(文件)
@@ -939,7 +957,24 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   });
 
   // 目录中当前选中的步骤（默认为 1-2 理论图文教材，点击 1-4 等视频条目可无缝切换到视频播放器）
-  const [currentStepId, setCurrentStepId] = useState<string>('1-2');
+  const [selectedStepId, setCurrentStepId] = useState<string>(embedded ? activeTaskId || liveSteps[0]?.id || '' : '1-2');
+  const currentStepId = embedded
+    ? liveSteps.find(step => step.id === activeTaskId)?.id || liveSteps.find(step => step.id === selectedStepId)?.id || liveSteps[0]?.id || ''
+    : selectedStepId;
+
+  useEffect(() => {
+    if (!embedded) return;
+    const task = liveSteps.find(step => step.id === currentStepId);
+    if (task?.type === 'experiment') {
+      setFloatingDrawer(null);
+      setIsResourceOpen(true);
+      setActiveResourceTab('manual');
+      setOpenedManualBook({ title: task.title });
+    } else {
+      setOpenedManualBook(null);
+      setIsResourceOpen(false);
+    }
+  }, [embedded, currentStepId]);
 
   // Toast 提示状态
   const [toastMessage, setToastMessage] = useState<string | null>(null);
@@ -955,11 +990,11 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   const [isPlayerFullscreen, setIsPlayerFullscreen] = useState<boolean>(false);
 
   // 笔记抽屉独立宽度（默认 760px 双栏舒适展示）
-  const [noteDrawerWidth, setNoteDrawerWidth] = useState<number>(760);
+  const [noteDrawerWidth, setNoteDrawerWidth] = useState<number>(embedded ? 540 : 760);
   // 笔记弹窗内章节目录切换栏显隐（默认展开，支持收起）
-  const [isNoteChapterNavOpen, setIsNoteChapterNavOpen] = useState<boolean>(true);
+  const [isNoteChapterNavOpen, setIsNoteChapterNavOpen] = useState<boolean>(!embedded);
   // 笔记弹窗内当前选中的课节 ID（默认关联当前上课章节 currentStepId）
-  const [selectedNoteStepId, setSelectedNoteStepId] = useState<string>('1-2');
+  const [selectedNoteStepId, setSelectedNoteStepId] = useState<string>(embedded ? currentStepId : '1-2');
   // 笔记目录内部章节折叠展开状态（默认展开）
   const [noteExpandedChapters, setNoteExpandedChapters] = useState<Record<string, boolean>>({
     'dir-chap-1': true,
@@ -971,7 +1006,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   const [noteSearchKeyword, setNoteSearchKeyword] = useState<string>('');
 
   // 多章节随堂笔记内容集合（按 stepId 索引隔离，支持跨章节查看与编辑）
-  const [notesByStep, setNotesByStep] = useState<Record<string, string>>({
+  const [notesByStep, setNotesByStep] = useState<Record<string, string>>(embedded ? {} : {
     '1-1': `# 1-1 自然语言处理概述与基础体系\n\n- 核心概念：自然语言处理 (NLP) 融合计算机科学、人工智能及语言学，致力于实现人机顺畅语言通信。\n- 发展阶段：\n  1. 规则驱动与专家系统（20世纪50-80年代）\n  2. 统计机器学习与隐马尔可夫模型（90年代-2010年）\n  3. 深度学习与预训练大模型（Transformer、BERT、GPT）\n\n> 思考：分词标注是下游一切分类与抽取任务的基石。`,
     '1-2': `# 1-2 NLTK预处理方法实战重点笔记\n\n- **分词 (Tokenization)**：文本预处理第一步，将连续字符切分为语义单元单词或标点。\n- **停用词过滤 (Stopwords)**：去除 'the', 'is', 'at' 等无实义高频虚词。\n- **词干提取 (Stemming)** 与 **词形还原 (Lemmatization)**：\n  - PorterStemmer 属于启发式规则截断\n  - WordNetLemmatizer 基于词典词性还原原型\n\n\`\`\`python\nimport nltk\nfrom nltk.tokenize import word_tokenize\nfrom nltk.corpus import stopwords\n\nraw_text = "Natural Language Processing with Python is amazing!"\ntokens = word_tokenize(raw_text.lower())\nfiltered = [w for w in tokens if w not in stopwords.words('english')]\nprint("过滤后有效Token:", filtered)\n\`\`\`\n\n> 重点提醒：中文分词需要使用 jieba 或 pkuseg，英文可以直接使用 nltk.word_tokenize。`,
     '1-4': `# 1-4 NLTK预处理精讲视频随堂速记\n\n- **12分35秒**：主讲老师强调分词词表中自定义专有名词字典的注入方法。\n- **28分10秒**：TF-IDF特征提取矩阵稀疏度较高时，推荐结合TruncatedSVD降维。\n- 随堂测试错题点：PorterStemmer 产生的结果不一定是合法单词，而 Lemmatizer 输出必为词典原型。`,
@@ -1098,7 +1133,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   // 全屏切换操作
   const toggleFullScreen = () => {
     if (!document.fullscreenElement) {
-      document.documentElement.requestFullscreen().then(() => {
+      (embedded ? studyContainerRef.current! : document.documentElement).requestFullscreen().then(() => {
         setIsFullScreen(true);
         triggerSwitchToast('快捷工具', '已进入沉浸式全屏学习模式');
       }).catch(() => {
@@ -1118,13 +1153,17 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   // 截图快捷操作
   const handleCaptureScreen = () => {
     setIsToolsOpen(false);
+    if (embedded) {
+      triggerSwitchToast('教师预览', '课堂截图功能可在独立任务学习页使用');
+      return;
+    }
     // 触发快门闪白动画
     setIsScreenFlashing(true);
     setTimeout(() => setIsScreenFlashing(false), 300);
 
     try {
       const canvas = document.createElement('canvas');
-      canvas.width = window.innerWidth || 1280;
+      canvas.width = getStudyWidth() || 1280;
       canvas.height = window.innerHeight || 720;
       const ctx = canvas.getContext('2d');
       if (ctx) {
@@ -1142,7 +1181,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
 
         ctx.font = '16px sans-serif';
         ctx.fillStyle = '#e2e8f0';
-        ctx.fillText(`课程：自然语言处理技术与应用 / Python 数据可视化 · 当前步骤：${activeStep.title}`, 60, 140);
+        ctx.fillText(`课程：${embedded ? coursePlan?.title || '新建课程' : '自然语言处理技术与应用 / Python 数据可视化'} · 当前步骤：${activeStep.title}`, 60, 140);
         ctx.fillText(`快照时间：${new Date().toLocaleString()}`, 60, 175);
 
         ctx.strokeStyle = '#334155';
@@ -1177,6 +1216,8 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   const [activeLabTool, setActiveLabTool] = useState<LabToolItem | null>(null);
   const [launchCountdown, setLaunchCountdown] = useState<number>(3);
   const [isLabFullscreen, setIsLabFullscreen] = useState<boolean>(false);
+  const [labWorkspaceTab, setLabWorkspaceTab] = useState<'terminal' | 'notebook'>('terminal');
+  const [isLabFileBrowserOpen, setIsLabFileBrowserOpen] = useState(!embedded);
   const [terminalCmd, setTerminalCmd] = useState<string>('');
   const [terminalLogs, setTerminalLogs] = useState<Array<{ cmd: string; res?: string }>>([]);
   // 虚拟仿真专属交互状态
@@ -1208,6 +1249,11 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   useEffect(() => {
     setLabPhase('idle');
     setActiveLabTool(null);
+    setIsLabFullscreen(false);
+    setLabWorkspaceTab('terminal');
+    setTerminalCmd('');
+    setTerminalLogs([]);
+    setIsSimRunning(false);
   }, [currentStepId]);
 
   // 视频播放计时器逻辑
@@ -1250,7 +1296,16 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   };
 
   // 通用下载资源处理（图文课件、手册指导书、文件等，支持真实浏览器下载并有 Toast 提示）
-  const handleDownloadResource = (title: string, type: 'ppt' | 'pdf' | 'doc' | 'file') => {
+  const handleDownloadResource = (title: string, type: 'ppt' | 'pdf' | 'doc' | 'file', taskId?: string) => {
+    if (embedded) {
+      const task = taskId ? liveSteps.find(step => step.id === taskId) : liveSteps.find(step => step.title === title);
+      if (!task) { triggerSwitchToast('课程资源', '当前资料尚未生成'); return; }
+      const url = URL.createObjectURL(new Blob([task.content], { type: 'text/markdown;charset=utf-8' }));
+      const link = document.createElement('a');
+      link.href = url; link.download = `${task.title}.md`; link.click();
+      URL.revokeObjectURL(url);
+      return;
+    }
     const ext = type === 'ppt' ? 'pptx' : type === 'pdf' ? 'pdf' : type === 'doc' ? 'docx' : 'zip';
     const mimeMap: Record<string, string> = {
       pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
@@ -1281,7 +1336,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         name: '虚拟仿真',
         typeBadge: '平台型',
         badgeColor: 'bg-[#2b59c3]',
-        desc: '暂无简介',
+        desc: embedded ? '工程场景、设备库与连线画布演示' : '暂无简介',
         iconType: 'simulation'
       },
       {
@@ -1289,7 +1344,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         name: 'Jupyter',
         typeBadge: '容器型',
         badgeColor: 'bg-[#9c27b0]',
-        desc: '暂无简介',
+        desc: embedded ? '文件浏览器、终端与数据分析 Notebook 演示' : '暂无简介',
         iconType: 'jupyter'
       }
     ];
@@ -1298,6 +1353,9 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   const handleEnterLabEnvironment = (tool: LabToolItem) => {
     setActiveLabTool(tool);
     setLaunchCountdown(3);
+    setLabWorkspaceTab('terminal');
+    setTerminalCmd('');
+    setTerminalLogs([]);
     setLabPhase('launching');
     triggerSwitchToast(activeChapter.chapterTitle, `正在启动【${tool.name}】实验环境...`);
   };
@@ -1305,6 +1363,8 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   const handleExitLabEnvironment = () => {
     setLabPhase('idle');
     setActiveLabTool(null);
+    setIsLabFullscreen(false);
+    setIsSimRunning(false);
   };
 
   // 横向拖拽手柄事件监听处理
@@ -1315,7 +1375,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
 
     const onMouseMove = (moveEvent: MouseEvent) => {
       const deltaX = moveEvent.clientX - startX;
-      const newWidth = Math.max(300, Math.min(window.innerWidth * 0.75, Math.min(980, startWidth + deltaX)));
+      const newWidth = Math.max(300, Math.min(getStudyWidth() * 0.75, Math.min(980, startWidth + deltaX)));
       setDrawerWidth(newWidth);
     };
 
@@ -1341,7 +1401,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
     const onMouseMove = (moveEvent: MouseEvent) => {
       const deltaX = moveEvent.clientX - startX;
       const minW = isAiInstructionOpen ? 560 : 360;
-      const newWidth = Math.max(minW, Math.min(window.innerWidth * 0.9, Math.min(1380, startWidth + deltaX)));
+      const newWidth = Math.max(minW, Math.min(getStudyWidth() * 0.9, Math.min(1380, startWidth + deltaX)));
       setAiDrawerWidth(newWidth);
     };
 
@@ -1367,7 +1427,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
     const onMouseMove = (moveEvent: MouseEvent) => {
       const deltaX = moveEvent.clientX - startX;
       const minW = isNoteChapterNavOpen ? 520 : 360;
-      const newWidth = Math.max(minW, Math.min(window.innerWidth * 0.9, Math.min(1380, startWidth + deltaX)));
+      const newWidth = Math.max(minW, Math.min(getStudyWidth() * 0.9, Math.min(1380, startWidth + deltaX)));
       setNoteDrawerWidth(newWidth);
     };
 
@@ -1394,7 +1454,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
     const onMouseMove = (moveEvent: MouseEvent) => {
       const deltaX = moveEvent.clientX - startX;
       // 限制左侧资源面板最小 300px，右侧内容区至少保留 380px，最大宽度受工作区总宽保护
-      const maxWidth = Math.max(450, window.innerWidth - 64 - 380);
+      const maxWidth = Math.max(450, getStudyWidth() - 64 - 380);
       const newWidth = Math.max(300, Math.min(maxWidth, startWidth + deltaX));
       setResourcePanelWidth(newWidth);
     };
@@ -1438,7 +1498,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   };
 
   // 目录结构数据（包含各类型步骤）
-  const directoryData: DirectoryChapter[] = [
+  const defaultDirectoryData: DirectoryChapter[] = [
     {
       id: 'dir-chap-1',
       chapterTitle: '第一章：认识自然语言处理',
@@ -1501,6 +1561,29 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
     }
   ];
 
+  const directoryData: DirectoryChapter[] = embedded
+    ? (coursePlan?.chapters || []).map(chapter => ({
+      id: `course-chapter-${chapter.id}`,
+      chapterTitle: chapter.title,
+      steps: chapter.tasks.map(task => ({
+        id: task.id,
+        title: task.title,
+        type: task.type === 'experiment' ? 'lab' : task.type,
+        tag: ({ text: '图文', video: '视频', experiment: '实验', exercise: '习题', report: '报告' } as const)[task.type],
+        status: '未开始',
+      })),
+    }))
+    : defaultDirectoryData;
+  const firstAvailable = directoryData.flatMap(chapter => chapter.steps.map(step => ({ chapter, step })))[0];
+  const emptyStudyStep: DirectoryStepItem = { id: '', title: '等待生成学习任务', type: 'text', tag: '图文', status: '未开始' };
+  const emptyStudyChapter: DirectoryChapter = { id: '', chapterTitle: coursePlan?.title || '新建课程', steps: [] };
+
+  useEffect(() => {
+    if (!embedded) return;
+    const currentChapter = directoryData.find(chapter => chapter.steps.some(step => step.id === currentStepId));
+    if (currentChapter) setExpandedChapters(previous => previous[currentChapter.id] ? previous : { ...previous, [currentChapter.id]: true });
+  }, [embedded, currentStepId]);
+
   // 查找当前激活的步骤和章节信息
   const getCurrentStepInfo = () => {
     for (const chapter of directoryData) {
@@ -1509,7 +1592,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         return { chapter, step: found };
       }
     }
-    return { chapter: directoryData[0], step: directoryData[0].steps[0] };
+    return firstAvailable || { chapter: emptyStudyChapter, step: emptyStudyStep };
   };
 
   const { chapter: activeChapter, step: activeStep } = getCurrentStepInfo();
@@ -1522,7 +1605,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         return { chapter, step: found };
       }
     }
-    return { chapter: directoryData[0], step: directoryData[0].steps[0] };
+    return firstAvailable || { chapter: emptyStudyChapter, step: emptyStudyStep };
   };
 
   const { chapter: noteTargetChapter, step: noteTargetStep } = getNoteTargetStepInfo();
@@ -1885,7 +1968,21 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   ];
 
   // 根据当前激活的 Tab 获取数据
-  const getCurrentChapters = () => {
+  const getCurrentChapters = (): ChapterData[] => {
+    if (embedded) {
+      if (activeResourceTab === 'file') return [];
+      return (coursePlan?.chapters || []).map(chapter => ({
+        id: `resources-${chapter.id}`,
+        chapterTitle: chapter.title,
+        items: chapter.tasks.filter(task => activeResourceTab === 'video' ? task.type === 'video'
+          : activeResourceTab === 'manual' ? task.type === 'experiment'
+          : task.type !== 'video' && task.type !== 'experiment').map(task => ({
+          id: task.id, name: task.title, fullTitle: task.title,
+          type: activeResourceTab === 'manual' ? 'manual' as const : activeResourceTab === 'video' ? 'video' as const : 'text' as const,
+          desc: task.content,
+        })),
+      })).filter(chapter => chapter.items.length > 0);
+    }
     switch (activeResourceTab) {
       case 'video':
         return videoChapters;
@@ -1914,6 +2011,19 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   // 步骤切换操作（附带 Toast 提示；当切换到实验类型时，自动打开资源面板切换到手册并打开手册查看器）
   const handleSelectStep = (chapterTitle: string, step: DirectoryStepItem) => {
     setCurrentStepId(step.id);
+    if (embedded) {
+      onActiveTaskChange?.(step.id);
+      setFloatingDrawer(null);
+      setOpenedManualBook(null);
+      setOpenedSlideBook(null);
+      if (step.type === 'lab') {
+        setIsResourceOpen(true);
+        setActiveResourceTab('manual');
+        setOpenedManualBook({ title: step.title, subtitle: chapterTitle });
+      }
+      triggerSwitchToast(chapterTitle, step.title);
+      return;
+    }
     if (step.type === 'video') {
       setIsPlaying(true);
     }
@@ -1952,7 +2062,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
 
   // 动态计算任务进度百分比（基于当前步骤在目录总步骤中的进度）
   const taskProgressPercent = useMemo(() => {
-    if (allDirectorySteps.length === 0) return 10;
+    if (allDirectorySteps.length === 0) return embedded ? 0 : 10;
     const currentIdx = currentStepIndex >= 0 ? currentStepIndex + 1 : 1;
     return Math.round((currentIdx / allDirectorySteps.length) * 100);
   }, [allDirectorySteps, currentStepIndex]);
@@ -1976,7 +2086,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
   };
 
   return (
-    <div className="flex flex-col h-screen bg-slate-100 overflow-hidden font-sans select-none relative">
+    <div ref={studyContainerRef} style={embedded ? { contain: 'layout paint' } : undefined} data-testid={embedded ? "course-study-embedded" : undefined} className={`flex flex-col ${embedded ? "h-full min-h-0 w-full flex-1 isolate z-0" : "h-screen"} bg-slate-100 overflow-hidden font-sans select-none relative`}>
       
       {/* 全局 Toast 提示（用户要求：切换章节成功后增加 toast 提示，你已经切换xxx章节） */}
       {toastMessage && (
@@ -2004,7 +2114,26 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
       )}
 
       {/* 顶部主导航栏 */}
-      {!isHeaderHidden && (
+      {embedded && !isHeaderHidden && (
+        <header className="relative z-20 shrink-0 border-b border-slate-200 bg-white px-3 py-2 shadow-xs">
+          <div className="flex min-w-0 items-center gap-2">
+            <BookOpen className="h-5 w-5 shrink-0 text-blue-500" />
+            <h1 className="min-w-0 flex-1 truncate text-[14px] font-medium text-slate-800" title={coursePlan?.title}>{coursePlan?.title || '新建课程'}</h1>
+            <span className="shrink-0 rounded border border-blue-100 bg-blue-50 px-1.5 py-0.5 text-[10px] text-blue-600">教师预览</span>
+          </div>
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+            <div className="min-w-0 flex-1 text-[10px] text-slate-400">
+              <p className="truncate" title={`${activeChapter.chapterTitle} - ${activeStep.title}`}>{activeStep.title}</p>
+              <p className="mt-0.5 text-slate-500">当前步骤：{currentStepIndex >= 0 ? currentStepIndex + 1 : 0} / {allDirectorySteps.length}</p>
+            </div>
+            <div className="flex shrink-0 items-center gap-1.5">
+              <button onClick={handlePrevStep} disabled={currentStepIndex <= 0} className="flex items-center rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35"><ArrowLeft size={12} className="mr-1" />上一步</button>
+              <button onClick={handleNextStep} disabled={currentStepIndex < 0 || currentStepIndex >= allDirectorySteps.length - 1} className="flex items-center rounded border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-35">下一步<ChevronsRight size={12} className="ml-1" /></button>
+            </div>
+          </div>
+        </header>
+      )}
+      {!embedded && !isHeaderHidden && (
         <header className="relative py-1 min-h-[56px] bg-white border-b border-slate-200 flex items-center justify-between px-4 shrink-0 shadow-xs z-20">
           {/* 左侧：返回按钮与课程标题 */}
           <div className="flex items-center shrink-0 z-10">
@@ -2178,6 +2307,10 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
               id="btn-ai-drawer"
               type="button"
               onClick={() => {
+                if (embedded) {
+                  triggerSwitchToast('AI 助手', '请在右侧 AI 对话窗口提出课程修改需求');
+                  return;
+                }
                 if (floatingDrawer === 'ai') {
                   setFloatingDrawer(null);
                 } else {
@@ -2354,7 +2487,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         {/* 1. 目录浮动抽屉（支持横向拖拽改变窗口大小、折叠章节；当资源面板打开时浮动覆盖在其上方） */}
         {floatingDrawer === 'directory' && (
           <aside 
-            style={{ width: `${drawerWidth}px` }}
+            style={{ width: `${drawerWidth}px`, ...(embedded ? { maxWidth: isLeftNavHidden ? '100%' : 'calc(100% - 64px)' } : {}) }}
             className={`absolute top-0 ${isLeftNavHidden ? 'left-0' : 'left-16'} bottom-0 bg-white border-r border-slate-200/90 flex flex-col z-40 shadow-[8px_0_30px_rgba(0,0,0,0.18)] transition-none animate-in fade-in duration-150`}
           >
             {/* 顶部控制栏 */}
@@ -2390,6 +2523,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
 
             {/* 目录列表（章节可折叠，步骤带类型标签） */}
             <div className="flex-1 overflow-y-auto custom-scrollbar p-3 space-y-2">
+              {embedded && !directoryData.length && <p className="px-3 py-6 text-xs leading-6 text-slate-400">生成的课程章节与任务将在这里同步呈现。</p>}
               {directoryData.map((chapter) => {
                 const isExpanded = !!expandedChapters[chapter.id];
                 return (
@@ -2438,10 +2572,10 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                                     type="button"
                                     onClick={(e) => {
                                       e.stopPropagation();
-                                      handleDownloadResource(step.title, 'ppt');
+                                      handleDownloadResource(step.title, 'ppt', step.id);
                                     }}
                                     className="opacity-0 group-hover:opacity-100 p-0.5 hover:bg-blue-100/80 rounded text-slate-400 hover:text-blue-600 transition-all cursor-pointer"
-                                    title="下载课件 (PPT)"
+                                    title={embedded ? "下载任务正文 (Markdown)" : "下载课件 (PPT)"}
                                   >
                                     <FileDown className="w-3.5 h-3.5" />
                                   </button>
@@ -2477,7 +2611,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         {/* 2. 笔记浮动抽屉（支持左侧章节目录切换、跨章节查阅笔记、默认展开且支持收起） */}
         {floatingDrawer === 'notes' && (
           <aside 
-            style={{ width: `${noteDrawerWidth}px` }}
+            style={{ width: `${noteDrawerWidth}px`, ...(embedded ? { maxWidth: isLeftNavHidden ? '100%' : 'calc(100% - 64px)' } : {}) }}
             className={`absolute top-0 ${isLeftNavHidden ? 'left-0' : 'left-16'} bottom-0 bg-white border-r border-slate-200/90 flex flex-col z-40 shadow-[8px_0_30px_rgba(0,0,0,0.18)] transition-none animate-in fade-in duration-150 overflow-hidden`}
           >
             {/* 笔记顶部标题与控制操作栏 */}
@@ -2551,7 +2685,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                 
                 <button 
                   onClick={() => {
-                    const maxWidth = Math.round(window.innerWidth * 0.88);
+                    const maxWidth = Math.round(getStudyWidth() * 0.88);
                     const normalW = isNoteChapterNavOpen ? 760 : 480;
                     setNoteDrawerWidth(noteDrawerWidth >= maxWidth - 40 ? normalW : maxWidth);
                   }}
@@ -2807,7 +2941,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         {/* 4. AI学伴浮动抽屉（支持窗口增宽、左侧展示当前章节指令库、一键发送消息、收起/展开与横向拖拽） */}
         {floatingDrawer === 'ai' && (
           <aside 
-            style={{ width: `${aiDrawerWidth}px` }}
+            style={{ width: `${aiDrawerWidth}px`, ...(embedded ? { maxWidth: isLeftNavHidden ? '100%' : 'calc(100% - 64px)' } : {}) }}
             className={`absolute top-0 ${isLeftNavHidden ? 'left-0' : 'left-16'} bottom-0 bg-white border-r border-slate-200/90 flex flex-col z-40 shadow-[8px_0_30px_rgba(0,0,0,0.18)] transition-none animate-in fade-in duration-150 overflow-hidden`}
           >
             {/* 顶部控制栏（指令库展开/收起状态提示、分栏扩展、全屏放大、关闭） */}
@@ -2849,7 +2983,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                 </button>
                 <button 
                   onClick={() => {
-                    const maxWidth = Math.round(window.innerWidth * 0.88);
+                    const maxWidth = Math.round(getStudyWidth() * 0.88);
                     const normalWidth = isAiInstructionOpen ? 840 : 480;
                     setAiDrawerWidth(aiDrawerWidth >= maxWidth - 40 ? normalWidth : maxWidth);
                   }}
@@ -3143,7 +3277,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         {isResourceOpen && (
           <>
             <aside 
-              style={{ width: `${resourcePanelWidth}px` }}
+              style={{ width: `${resourcePanelWidth}px`, ...(embedded ? { maxWidth: '65%' } : {}) }}
               className="relative h-full shrink-0 bg-[#fafbfe] border-r border-slate-200/90 flex flex-col z-10 animate-in fade-in duration-150 overflow-hidden"
             >
               {/* 顶部控制栏 */}
@@ -3176,7 +3310,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                 <div className="flex items-center space-x-1">
                   <button 
                     onClick={() => {
-                      const halfWidth = Math.round((window.innerWidth - 64) * 0.5);
+                      const halfWidth = Math.round((getStudyWidth() - 64) * 0.5);
                       setResourcePanelWidth(resourcePanelWidth === halfWidth ? 460 : halfWidth);
                     }}
                     className="p-1 rounded hover:bg-blue-50/80 transition-colors cursor-pointer"
@@ -3187,7 +3321,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                   
                   <button 
                     onClick={() => {
-                      const largeWidth = Math.round((window.innerWidth - 64) * 0.68);
+                      const largeWidth = Math.round((getStudyWidth() - 64) * 0.68);
                       setResourcePanelWidth(resourcePanelWidth === largeWidth ? 460 : largeWidth);
                     }}
                     className="p-1 rounded hover:bg-blue-50/80 transition-colors cursor-pointer"
@@ -3207,7 +3341,14 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
               </div>
 
               {/* 当处于打开手册阅读模式时，渲染实训指导书手册阅读器（100%还原截图） */}
-              {openedManualBook ? (
+              {embedded && openedManualBook ? (
+                <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-slate-100">
+                  <div className="flex h-9 shrink-0 items-center justify-between border-b border-slate-200 bg-white px-3 text-[11px] text-slate-500">
+                    <span>实训指导书</span><div className="flex items-center gap-2"><button aria-label="缩小实训指导书" onClick={() => setManualZoom(value => Math.max(70, value - 10))}>−</button><span>{manualZoom}%</span><button aria-label="放大实训指导书" onClick={() => setManualZoom(value => Math.min(150, value + 10))}>＋</button><button aria-label="下载当前实训指导书" onClick={() => handleDownloadResource(activeStep.title, 'file', currentStepId)}><Download size={13} /></button></div>
+                  </div>
+                  <div className="min-h-0 flex-1 overflow-auto bg-[#c8ced8] p-3"><article className="min-h-full bg-white p-4 shadow-sm" style={{ zoom: manualZoom / 100 }}><AiCourseTaskContent content={liveSteps.find(step => step.id === currentStepId)?.content || createCourseExampleTask('experiment', currentStepId).content} /></article></div>
+                </div>
+              ) : openedManualBook ? (
                 <div className="flex-1 flex flex-col overflow-hidden bg-slate-100">
                   {/* 手册阅读器顶栏工具条（精细还原截图） */}
                   <div className="h-9 bg-[#fbfcfd] border-b border-slate-200/90 flex items-center justify-between px-3 shrink-0 text-xs text-slate-600 select-none">
@@ -3398,6 +3539,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
 
                   {/* 章节与资源条目列表 */}
                   <div className="flex-1 overflow-y-auto custom-scrollbar px-4 sm:px-5 py-3 space-y-6">
+                    {embedded && !currentChapters.length && <p className="px-3 py-6 text-xs leading-6 text-slate-400">当前课程暂无此类资源。</p>}
                     {currentChapters.map((chapter) => (
                       <div key={chapter.id} className="space-y-3.5">
                         {/* 章节标题栏 */}
@@ -3427,6 +3569,12 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                               <div className="flex items-center space-x-1.5 shrink-0">
                                 <button 
                                   onClick={() => {
+                                    if (embedded) {
+                                      const entry = allDirectorySteps.find(entry => entry.step.id === item.id);
+                                      if (entry) handleSelectStep(entry.chapterTitle, entry.step);
+                                      if (entry?.step.type !== 'lab') setIsResourceOpen(false);
+                                      return;
+                                    }
                                     if (item.type === 'video') {
                                       setCurrentStepId('1-4');
                                       setIsPlaying(true);
@@ -3449,15 +3597,15 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                                   }}
                                   className="px-2.5 py-0.5 text-xs text-[#2f80ed] border border-[#2f80ed] hover:bg-[#2f80ed] hover:text-white rounded-full transition-all duration-150 font-normal bg-white shadow-2xs active:scale-95 cursor-pointer"
                                 >
-                                  {item.type === 'video' ? '播放' : (item.type === 'file' ? '下载' : '查看')}
+                                  {embedded ? '查看' : item.type === 'video' ? '播放' : (item.type === 'file' ? '下载' : '查看')}
                                 </button>
 
                                 {/* 图文和手册除支持查看外，还支持下载 */}
                                 {(item.type === 'text' || item.type === 'manual') && (
                                   <button 
-                                    onClick={() => handleDownloadResource(item.fullTitle || item.name, item.type === 'text' ? 'ppt' : 'pdf')}
+                                    onClick={() => handleDownloadResource(item.fullTitle || item.name, item.type === 'text' ? 'ppt' : 'pdf', item.id)}
                                     className="px-2 py-0.5 text-xs text-slate-500 hover:text-blue-600 border border-slate-200 hover:border-blue-300 rounded-full transition-all duration-150 font-normal bg-slate-50 hover:bg-blue-50 shadow-2xs active:scale-95 cursor-pointer flex items-center space-x-0.5"
-                                    title={`下载${item.type === 'text' ? '课件 (PPT)' : '手册 (PDF)'}`}
+                                    title={embedded ? '下载任务正文 (Markdown)' : `下载${item.type === 'text' ? '课件 (PPT)' : '手册 (PDF)'}`}
                                   >
                                     <FileDown className="w-3 h-3" />
                                     <span>下载</span>
@@ -3496,10 +3644,10 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
         )}
 
         {/* 主视窗区域：与左侧打开的资源面板共享视窗空间，自适应伸缩 */}
-        <div className="flex-1 min-w-0 flex flex-col relative z-0 bg-[#181a20] overflow-hidden">
+        <div data-testid={embedded && activeStep.type === 'lab' ? 'course-experiment-example' : undefined} data-lab-phase={activeStep.type === 'lab' ? labPhase : undefined} className={`@container flex-1 min-w-0 flex flex-col ${activeStep.type === 'lab' && isLabFullscreen ? 'absolute inset-0 z-[60]' : 'relative z-0'} bg-[#181a20] overflow-hidden`}>
           
           {/* 场景 A：视频步骤类型（当前选中的是 1-4 等视频任务）—— 完美参考截图呈现 JupyterLab 实操视频播放器 */}
-          {activeStep.type === 'video' ? (
+          {embedded && activeStep.type !== 'lab' ? <CourseStudyTaskPreview plan={coursePlan} taskId={currentStepId} courseId={courseId} /> : activeStep.type === 'video' ? (
             <div className="flex-1 flex flex-col bg-[#1e2026] relative overflow-hidden select-none">
               
               {/* 模拟全屏视频画面（JupyterLab 实操课录像） */}
@@ -4050,7 +4198,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                 </div>
 
                 {/* 菜单栏 (JupyterLab Menu Bar) */}
-                <div className="h-7 bg-[#f7f7f7] border-b border-[#e0e0e0] flex items-center justify-between px-2 text-xs text-slate-700 shrink-0">
+                <div className="h-7 overflow-x-auto bg-[#f7f7f7] border-b border-[#e0e0e0] flex items-center justify-between px-2 text-xs text-slate-700 shrink-0">
                   <div className="flex items-center space-x-1">
                     <div className="w-4 h-4 relative flex items-center justify-center mr-1">
                       <div className="w-3 h-1.5 border-t-2 border-b-2 border-[#fa8c16] rounded-[50%]"></div>
@@ -4080,7 +4228,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                 <div className="flex-1 flex overflow-hidden">
                   {/* 左侧 Activity Bar 窄边栏 */}
                   <div className="w-9 bg-[#f0f0f0] border-r border-[#e0e0e0] flex flex-col items-center py-2 space-y-3 shrink-0 text-slate-600">
-                    <button className="w-full py-1.5 border-l-2 border-[#1976d2] text-[#1976d2] flex justify-center bg-white/60">
+                    <button onClick={() => setIsLabFileBrowserOpen(!isLabFileBrowserOpen)} aria-label="切换实验文件浏览器" aria-expanded={isLabFileBrowserOpen} className="w-full py-1.5 border-l-2 border-[#1976d2] text-[#1976d2] flex justify-center bg-white/60">
                       <Folder className="w-4 h-4" />
                     </button>
                     <button className="w-full py-1.5 text-slate-400 hover:text-slate-700 flex justify-center">
@@ -4095,7 +4243,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                   </div>
 
                   {/* 左侧 File Browser 文件树列表 */}
-                  <div className="w-56 bg-white border-r border-[#e0e0e0] flex flex-col shrink-0">
+                  {isLabFileBrowserOpen && <div className={`${embedded ? 'w-40' : 'w-56'} bg-white border-r border-[#e0e0e0] flex flex-col shrink-0`}>
                     <div className="h-8 border-b border-[#e0e0e0] flex items-center justify-between px-2 text-slate-600">
                       <button className="p-1 hover:bg-slate-100 rounded text-blue-600 font-bold text-sm cursor-pointer" title="新建 Launcher">
                         +
@@ -4149,17 +4297,17 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                         <div className="flex items-center justify-between px-2 py-1 hover:bg-blue-50/80 rounded text-xs cursor-pointer group">
                           <div className="flex items-center text-slate-700 font-normal">
                             <FileCode className="w-3.5 h-3.5 text-blue-500 mr-2" />
-                            <span className="text-[11.5px]">nlp_task_experiment.ipynb</span>
+                            <button onClick={() => setLabWorkspaceTab('notebook')} className="truncate text-left text-[11.5px] text-blue-600">{embedded ? 'course_analysis.ipynb' : 'nlp_task_experiment.ipynb'}</button>
                           </div>
                           <span className="text-[10px] text-slate-400">Just now</span>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  </div>}
 
                   {/* 中间主工作区：Terminal 选项卡与交互控制台 */}
-                  <div className="flex-1 flex flex-col bg-white overflow-hidden">
-                    <div className="h-7 bg-[#f0f0f0] border-b border-[#e0e0e0] flex items-center px-1 space-x-1 shrink-0">
+                  <div className="min-w-0 flex-1 flex flex-col bg-white overflow-hidden">
+                    <div className="h-7 overflow-x-auto bg-[#f0f0f0] border-b border-[#e0e0e0] flex items-center px-1 space-x-1 shrink-0">
                       <div className="h-6 px-3 bg-white border-t-2 border-slate-800 border-x border-slate-200 flex items-center space-x-2 text-xs text-slate-800 shadow-2xs">
                         <div className="w-3 h-3 bg-slate-800 rounded-[1px] flex items-center justify-center text-[8px] text-white">
                           &gt;
@@ -4167,18 +4315,22 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                         <span className="text-[11px] font-mono text-slate-700">jovyan@dp-pro-ai-jupyter-15396005420-69fc65468d-mzb24: ~</span>
                         <span className="text-slate-400 hover:text-slate-700 cursor-pointer text-xs ml-1">×</span>
                       </div>
-                      <button className="p-1 text-slate-500 hover:text-slate-800 hover:bg-slate-200 rounded text-xs" title="新建终端/窗口">
+                      <button onClick={() => setLabWorkspaceTab(labWorkspaceTab === 'terminal' ? 'notebook' : 'terminal')} className="h-6 shrink-0 border border-slate-200 bg-white px-2 text-[10px] text-blue-600" title="切换终端与数据分析 Notebook">{labWorkspaceTab === 'terminal' ? '数据分析.ipynb' : '返回 Terminal'}</button>
+                      <button onClick={() => setLabWorkspaceTab('notebook')} className="p-1 text-slate-500 hover:text-slate-800 hover:bg-slate-200 rounded text-xs" title="新建终端/窗口">
                         +
                       </button>
                     </div>
 
-                    <div 
+                    {labWorkspaceTab === 'notebook' ? (
+                      <CourseExperimentExample withinEnvironment task={liveSteps.find(step => step.id === currentStepId) || createCourseExampleTask('experiment', currentStepId, activeStep.title)} courseTitle={coursePlan?.title || 'Python可视化应用'} />
+                    ) : <div
                       className="flex-1 p-4 font-mono text-xs overflow-y-auto bg-white cursor-text"
                       onClick={() => {
                         const inputEl = document.getElementById('jupyter-term-input');
                         if (inputEl) inputEl.focus();
                       }}
                     >
+                      {embedded && <p className="mb-3 text-[10px] leading-5 text-slate-400">演示终端 · 输入 help 查看命令；切换“数据分析.ipynb”可修改数据并运行分析。</p>}
                       {terminalLogs.map((log, index) => (
                         <div key={index} className="mb-2 leading-relaxed">
                           <div>
@@ -4196,7 +4348,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                           if (!cmd) return;
                           let response = '';
                           if (cmd === 'ls') {
-                            response = 'Desktop/  nlp_task_experiment.ipynb  data/  models/';
+                            response = embedded ? 'Desktop/  course_analysis.ipynb  dataset.csv  data/  models/' : 'Desktop/  nlp_task_experiment.ipynb  data/  models/';
                           } else if (cmd === 'pwd') {
                             response = '/home/jovyan';
                           } else if (cmd === 'python --version' || cmd === 'python -V') {
@@ -4230,7 +4382,7 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                         />
                         <span className="inline-block w-1.5 h-3.5 bg-black align-middle animate-pulse ml-0.5"></span>
                       </form>
-                    </div>
+                    </div>}
                   </div>
 
                   {/* 右侧边栏窄条：Create Assignment */}
@@ -4284,16 +4436,16 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
               /* ================== 子场景 0：实验工具入口卡片列表（参考截图展示多个实验环境） ================== */
               <div className="flex-1 flex flex-col relative bg-[#fcfdfe] overflow-y-auto min-h-0 select-none">
                 {/* 顶部居中标题：🛠️ 实验工具 */}
-                <div className="pt-16 pb-12 flex items-center justify-center">
+                <div className="pt-10 pb-8 flex items-center justify-center">
                   <div className="flex items-center gap-2.5 text-slate-800 font-bold text-xl tracking-wide">
                     <span className="text-xl">🛠️</span>
-                    <span>实验工具</span>
+                    <span>实验工具</span>{embedded && <span className="rounded bg-blue-50 px-2 py-1 text-[10px] font-normal tracking-normal text-blue-500">演示环境</span>}
                   </div>
                 </div>
 
                 {/* 实验入口卡片列表（并排居中展示多个入口卡片） */}
-                <div className="flex-1 flex items-start justify-center px-8 pb-16">
-                  <div className="flex flex-wrap items-center justify-center gap-8 max-w-5xl">
+                <div className="flex items-start justify-center px-5 pb-8">
+                  <div className="grid w-full max-w-[820px] grid-cols-1 justify-items-center gap-6 @min-[620px]:grid-cols-2">
                     {getLabToolsForStep(activeStep.id).map(tool => (
                       <LabToolCard 
                         key={tool.id} 
@@ -4303,6 +4455,11 @@ export default function CourseStudy({ onNavigate }: { onNavigate?: (view: string
                     ))}
                   </div>
                 </div>
+
+                {embedded && <details className="mx-5 mb-8 rounded-xl border border-slate-200 bg-white p-4 text-xs text-slate-600">
+                  <summary className="cursor-pointer font-semibold text-blue-600">实训指导书 · {activeStep.title}</summary>
+                  <div className="mt-4"><AiCourseTaskContent content={liveSteps.find(step => step.id === currentStepId)?.content || createCourseExampleTask('experiment', currentStepId).content} /></div>
+                </details>}
 
                 {/* 页面右下角：黄色圆形信息图标（参考截图右下角） */}
                 <div className="fixed bottom-6 right-8 z-20">

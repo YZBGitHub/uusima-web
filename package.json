@@ -7,8 +7,11 @@
     "dev": "vite --port=3000 --host=0.0.0.0",
     "build": "vite build",
     "preview": "vite preview",
+    "start": "tsx server/index.ts",
+    "test:course-ai": "node --import tsx --test server/courseGeneration.test.ts src/pages/course/TeacherCourseManagement/aiCourseEditing.test.ts",
     "clean": "rm -rf dist",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "test:course-study": "node --import tsx --test src/pages/course/CourseStudy.test.tsx src/pages/course/study/courseStudyExamples.test.tsx src/pages/course/study/courseStudyLab.test.ts src/pages/course/study/courseExerciseGrading.test.ts"
   },
   "dependencies": {
     "@google/genai": "^1.29.0",

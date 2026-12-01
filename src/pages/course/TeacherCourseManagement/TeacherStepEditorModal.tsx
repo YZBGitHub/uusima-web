@@ -53,6 +53,7 @@ import {
   FileCheck
 } from 'lucide-react';
 import LabGradingRuleModal, { LabEnvGradingConfig, LabGradingRule, generateDefaultRulesForEnv } from './LabGradingRuleModal';
+import type { CourseQuestion, CourseLabConfig } from './aiCourseModel';
 
 export interface TeacherTask {
   id: string;
@@ -63,6 +64,16 @@ export interface TeacherTask {
   skillIds?: string[];
   labEnvIds?: string[];
   labGradingConfig?: any;
+  content?: string;
+  duration?: number;
+  objectives?: string[];
+  imageUrl?: string;
+  videoUrl?: string;
+  posterUrl?: string;
+  subtitlesUrl?: string;
+  questions?: CourseQuestion[];
+  lab?: CourseLabConfig;
+  isExample?: boolean;
 }
 
 export interface UploadedStepDocument {
@@ -174,7 +185,9 @@ export default function TeacherStepEditorModal({
 }: TeacherStepEditorModalProps) {
   const [currentTask, setCurrentTask] = useState<TeacherTask>(task);
   const [taskTitle, setTaskTitle] = useState(task.title);
-  const [activeTab, setActiveTab] = useState(`${task.type}_settings`);
+  const [taskContent, setTaskContent] = useState(task.content || '');
+  const [taskDuration, setTaskDuration] = useState(task.duration || 0);
+  const [activeTab, setActiveTab] = useState(task.content !== undefined ? 'teaching_content' : `${task.type}_settings`);
   const [currentType, setCurrentType] = useState(task.type);
   const [showSidebar, setShowSidebar] = useState(true);
   const [expandedChapters, setExpandedChapters] = useState<number[]>(chapters.map(c => c.id));
@@ -228,21 +241,23 @@ export default function TeacherStepEditorModal({
   useEffect(() => {
     setCurrentType(currentTask.type);
     setTaskTitle(currentTask.title);
+    setTaskContent(currentTask.content || '');
+    setTaskDuration(currentTask.duration || 0);
     const newType = currentTask.type;
-    setActiveTab(`${newType}_settings`);
+    setActiveTab(currentTask.content !== undefined ? 'teaching_content' : `${newType}_settings`);
     // 同步关联的技能点
-    setSelectedSkillIds(currentTask.skillIds || ['s-001', 's-002']);
+    setSelectedSkillIds(currentTask.skillIds || (currentTask.content !== undefined ? [] : ['s-001', 's-002']));
     setLeftCheckedSkillIds([]);
     setRightCheckedSkillIds([]);
     // 同步关联的实验环境
-    setSelectedLabEnvIds(currentTask.labEnvIds || ['env-1', 'env-2']);
+    setSelectedLabEnvIds(currentTask.labEnvIds || (currentTask.content !== undefined ? [] : ['env-1', 'env-2']));
   }, [currentTask]);
 
   // -------------------------------------------------------------
   // 实验步骤：实验环境配置（多选与搜索）及评分设置状态
   // -------------------------------------------------------------
   const [selectedLabEnvIds, setSelectedLabEnvIds] = useState<string[]>(
-    task.labEnvIds || ['env-1', 'env-2']
+    task.labEnvIds || (task.content !== undefined ? [] : ['env-1', 'env-2'])
   );
   const [isLabEnvDropdownOpen, setIsLabEnvDropdownOpen] = useState(false);
   const [labEnvSearchText, setLabEnvSearchText] = useState('');
@@ -250,7 +265,7 @@ export default function TeacherStepEditorModal({
 
   // 评分设置状态
   const [isAutoGradingEnabled, setIsAutoGradingEnabled] = useState(
-    task.labGradingConfig?.enabled ?? true
+    task.labGradingConfig?.enabled ?? (task.content === undefined)
   );
   const [gradingTotalScore, setGradingTotalScore] = useState(
     task.labGradingConfig?.totalScore ?? 100
@@ -446,7 +461,7 @@ export default function TeacherStepEditorModal({
   // 技能点穿梭框状态与 AI 智能关联
   // -------------------------------------------------------------
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>(
-    task.skillIds || ['s-001', 's-002']
+    task.skillIds || (task.content !== undefined ? [] : ['s-001', 's-002'])
   );
   const [leftCheckedSkillIds, setLeftCheckedSkillIds] = useState<string[]>([]);
   const [rightCheckedSkillIds, setRightCheckedSkillIds] = useState<string[]>([]);
@@ -975,32 +990,18 @@ export default function TeacherStepEditorModal({
               
               {/* Split Editor Area */}
               <div className="flex-1 flex divide-x divide-slate-200 bg-white min-h-[220px]">
-                <div className="flex-1 p-5 text-slate-500 text-xs focus:outline-none leading-relaxed overflow-y-auto" contentEditable suppressContentEditableWarning>
-                  {currentType === 'experiment' ? (
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-800 mb-2">【实验步骤】物联网交互与综合仿真实验</h3>
-                      <p className="mb-2">一、实验准备：请在上方选择所需的实验环境（支持三维虚拟仿真与 Jupyter 交互编程）。</p>
-                      <p className="mb-2">二、实验流程：启动环境后，根据评测要求完成接线、参数选型与时序联动测试。</p>
-                      <p className="text-slate-400">（支持 Markdown 语法，可直接输入或复制实验指导书正文内容）</p>
-                    </div>
-                  ) : (
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-800 mb-2">【教学内容】核心理论与知识点精讲</h3>
-                      <p className="mb-2">在此输入图文课时正文，配合富文本排版、代码高亮与外链参考资料。</p>
-                    </div>
-                  )}
-                </div>
+                <textarea aria-label="教学正文" value={taskContent} onChange={event => setTaskContent(event.target.value)} placeholder="输入教学正文、实训操作步骤与学习要求，支持 Markdown 文本。" className="flex-1 min-w-0 p-5 text-slate-600 text-xs focus:outline-none leading-relaxed resize-none" />
                 <div className="flex-1 p-5 bg-slate-50/40 text-slate-400 text-xs overflow-y-auto">
                   <div className="font-medium text-slate-400 mb-2">实时效果预览区</div>
-                  <div className="p-3 bg-white rounded border border-slate-200 text-slate-600 text-xs">
-                    内容将实时在此同步排版展示...
+                  <div className="p-3 bg-white rounded border border-slate-200 text-slate-600 text-xs whitespace-pre-wrap break-words">
+                    {taskContent || '输入正文后将在这里同步显示。'}
                   </div>
                 </div>
               </div>
               
               {/* Editor Footer */}
               <div className="h-8 border-t border-slate-200 flex items-center justify-between px-4 text-xs text-slate-500 bg-slate-50/80 shrink-0">
-                <span>字数：286</span>
+                <span>字数：{taskContent.length}</span>
                 <label className="flex items-center space-x-1 cursor-pointer">
                   <span>同步滚动</span>
                   <input type="checkbox" className="rounded-sm border-slate-300 text-slate-500 focus:ring-0 w-3 h-3 cursor-pointer" defaultChecked />
@@ -1327,7 +1328,7 @@ export default function TeacherStepEditorModal({
                       onChange={(e) => {
                         const newType = e.target.value;
                         setCurrentType(newType);
-                        setCurrentTask(prev => ({ ...prev, type: newType }));
+                        setCurrentTask(prev => ({ ...prev, title: taskTitle, content: taskContent, duration: taskDuration, type: newType }));
                         setActiveTab(`${newType}_settings`);
                       }}
                       className="w-full px-3.5 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#1890ff]/20 focus:border-[#1890ff] text-xs appearance-none bg-slate-50 hover:bg-white transition-colors cursor-pointer"
@@ -1348,6 +1349,12 @@ export default function TeacherStepEditorModal({
             <div className="flex-1 flex flex-col min-h-0 bg-slate-50/30">
               <div className="flex px-6 border-b border-slate-200 pt-3 bg-white shrink-0 items-center overflow-hidden relative">
                 <div className="flex space-x-6 flex-1 overflow-x-auto hide-scrollbar">
+                  <button
+                    onClick={() => setActiveTab('teaching_content')}
+                    className={`pb-2.5 text-xs font-semibold border-b-2 transition-colors whitespace-nowrap cursor-pointer ${activeTab === 'teaching_content' ? 'border-[#1890ff] text-[#1890ff]' : 'border-transparent text-slate-500 hover:text-slate-700'}`}
+                  >
+                    教学内容
+                  </button>
                   {currentType === 'exercise' && (
                     <button
                       onClick={() => setActiveTab('exercise_settings')}
@@ -1412,6 +1419,16 @@ export default function TeacherStepEditorModal({
               
               <div className="flex-1 overflow-y-auto p-6 relative">
                 <AnimatePresence mode="wait">
+                  {activeTab === 'teaching_content' && (
+                    <motion.div key="teaching_content" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} className="bg-white border border-slate-200 rounded-xl p-5 shadow-xs space-y-4">
+                      <div className="flex items-center justify-between gap-4">
+                        <label className="text-xs font-semibold text-slate-700" htmlFor="step-teaching-content">步骤教学内容与实训要求</label>
+                        <label className="flex items-center gap-2 text-xs text-slate-500" htmlFor="step-duration">建议时长 <input id="step-duration" type="number" min={0} value={taskDuration} onChange={event => setTaskDuration(Math.max(0, Number(event.target.value) || 0))} className="w-20 px-2 py-1.5 border border-slate-200 rounded-lg outline-none focus:border-blue-500" />分钟</label>
+                      </div>
+                      <textarea id="step-teaching-content" rows={19} value={taskContent} onChange={event => setTaskContent(event.target.value)} placeholder="填写知识讲解、实训操作步骤与成果要求，支持 Markdown 文本。" className="w-full px-4 py-3 text-xs leading-7 text-slate-600 border border-slate-200 rounded-xl outline-none focus:border-blue-500 resize-y" />
+                      <p className="text-[11px] text-slate-400">保存配置后，教学内容与建议时长将同步到当前课程。</p>
+                    </motion.div>
+                  )}
                   {activeTab === 'description' && (
                     <motion.div
                       key="description"
@@ -2807,6 +2824,8 @@ export default function TeacherStepEditorModal({
                     ...currentTask,
                     title: taskTitle.trim() || currentTask.title,
                     type: currentType,
+                    content: taskContent,
+                    duration: taskDuration,
                     skillIds: selectedSkillIds,
                     labEnvIds: selectedLabEnvIds,
                     labGradingConfig: {

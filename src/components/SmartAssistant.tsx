@@ -3,6 +3,16 @@ import { Bot, ChevronRight, MessageCircle, Plus, Paperclip, ArrowUp } from 'luci
 
 export default function SmartAssistant() {
   const [isOpen, setIsOpen] = useState(false);
+  const [courseAiActive, setCourseAiActive] = useState(false);
+  useEffect(() => {
+    const handleCourseAi = (event: Event) => {
+      const active = Boolean((event as CustomEvent<boolean>).detail);
+      setCourseAiActive(active);
+      if (active) setIsOpen(false);
+    };
+    window.addEventListener('uusima_course_ai_active', handleCourseAi);
+    return () => window.removeEventListener('uusima_course_ai_active', handleCourseAi);
+  }, []);
   const popupRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -19,6 +29,8 @@ export default function SmartAssistant() {
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
+
+  if (courseAiActive) return null;
 
   return (
     <div className="fixed right-6 bottom-24 z-[9999]">

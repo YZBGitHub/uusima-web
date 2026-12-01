@@ -66,6 +66,9 @@ import TeacherTeaching from './TeacherTeaching';
 import StudentStudies from './StudentStudies';
 import CourseLearning from '../course/CourseLearning';
 import TeacherCourseEditor from '../course/TeacherCourseManagement/TeacherCourseEditor';
+import AiCourseCreator from '../course/TeacherCourseManagement/AiCourseCreator';
+import type { GeneratedCoursePlan } from '../course/TeacherCourseManagement/aiCourseModel';
+import { toAiCoursePlan, applyAiCoursePlan } from '../course/TeacherCourseManagement/aiCourseEditing';
 import { QuestionManagement, AutoGradingManagement } from '../course';
 import TeacherTaskDispatchModal, { BASE_COURSE_SELECT_OPTIONS } from './TeacherTaskDispatchModal';
 
@@ -373,6 +376,21 @@ export default function Personal({
   const [courseSearchKeyword, setCourseSearchKeyword] = useState('');
   const [isCourseFilterExpanded, setIsCourseFilterExpanded] = useState(false);
   const [editingTeacherCourse, setEditingTeacherCourse] = useState<any | null>(null);
+  const [isAiCourseCreatorOpen, setIsAiCourseCreatorOpen] = useState(false);
+  const [aiEditingCourse, setAiEditingCourse] = useState<any | null>(null);
+  const isAiCourseWorkspace = isAiCourseCreatorOpen && currentRole === 'teacher' && activeMenu === 'my-courses';
+
+  useEffect(() => {
+    if (currentRole !== 'teacher' || activeMenu !== 'my-courses') {
+      setIsAiCourseCreatorOpen(false);
+      setAiEditingCourse(null);
+    }
+  }, [currentRole, activeMenu]);
+
+  useEffect(() => {
+    window.dispatchEvent(new CustomEvent('uusima_course_ai_active', { detail: isAiCourseWorkspace }));
+    return () => { window.dispatchEvent(new CustomEvent('uusima_course_ai_active', { detail: false })); };
+  }, [isAiCourseWorkspace]);
 
   // 状态化已购课程数据（支持动态修改学生自学权限）
   const [purchasedCourses, setPurchasedCourses] = useState(TEACHER_PURCHASED_COURSES);
@@ -409,6 +427,13 @@ export default function Personal({
     isCustom: boolean;
     allowSelfStudy?: boolean;
     status: '已发布' | '未发布';
+    audience?: string;
+    objectives?: string[];
+    totalHours?: number;
+    chapters?: GeneratedCoursePlan['chapters'];
+    sources?: { id: string; name: string; size: number; mimeType: string }[];
+    aiCreated?: boolean;
+    tasksCount?: number;
   }
 
   const INITIAL_CUSTOM_COURSES: CustomCourseItem[] = [
@@ -1334,12 +1359,55 @@ export default function Personal({
 
   // 5. 教师-我的课程视图（支持列表与卡片展示切换、批量为课程设置学生自学权限）
   const renderTeacherCoursesView = () => {
+    if (isAiCourseCreatorOpen) {
+      return <AiCourseCreator
+        initialCourse={aiEditingCourse ? { id: aiEditingCourse.id, plan: toAiCoursePlan(aiEditingCourse), sources: aiEditingCourse.sources } : undefined}
+        onClose={() => { setIsAiCourseCreatorOpen(false); setAiEditingCourse(null); }}
+        onSave={(plan, sources, existingId) => {
+          const id = existingId ?? Date.now();
+          const timestamp = new Date().toLocaleString('sv-SE', { timeZone: 'Asia/Shanghai' });
+          const stored = customCourses.find(course => course.id === id);
+          const existing = aiEditingCourse?.id === id ? { ...stored, ...aiEditingCourse } : stored;
+          const mergedPlan = applyAiCoursePlan(existing || { id, title: plan.title }, plan);
+          const allSources = new Map((existing?.sources || []).map(source => [`${source.name}:${source.size}`, source]));
+          sources.forEach(source => allSources.set(`${source.name}:${source.size}`, source));
+          const course: CustomCourseItem = {
+            ...mergedPlan, id, sources: Array.from(allSources.values()) as CustomCourseItem['sources'],
+            time: timestamp, createdAt: existing?.createdAt || timestamp,
+            creator: existing?.creator || '当前教师', schoolName: existing?.schoolName || activeTenant.name,
+            gradient: existing?.gradient || 'from-blue-600 via-indigo-600 to-violet-600', bannerText: plan.title,
+            bannerSub: `${plan.chapters.length} 章 · ${plan.totalHours} 课时`,
+            isCustom: true, aiCreated: existing?.aiCreated ?? !existing, allowSelfStudy: existing?.allowSelfStudy ?? false, status: existing?.status || '未发布',
+            tasksCount: plan.chapters.reduce((sum, chapter) => sum + chapter.tasks.length, 0),
+          };
+          const updated = stored ? customCourses.map(item => item.id === id ? course : item) : [course, ...customCourses];
+          // Write first so storage errors cannot be reported as a successful course creation.
+          try { localStorage.setItem('uusima_custom_courses', JSON.stringify(updated)); }
+          catch { throw new Error('课程保存失败，本地存储空间不足。请清理存储后重试。'); }
+          setCustomCourses(updated);
+          if (aiEditingCourse) { setAiEditingCourse(course); setEditingTeacherCourse(course); }
+          setTeachingCourseTab('custom');
+          setSelectedCourseType('全部'); setCourseSearchKeyword(''); setSelectedCourseIds([]);
+          window.dispatchEvent(new Event('uusima_custom_courses_updated'));
+          return id;
+        }}
+        onOpenCourse={id => {
+          const course = aiEditingCourse?.id === id ? aiEditingCourse : customCourses.find(item => item.id === id);
+          if (course) { setIsAiCourseCreatorOpen(false); setAiEditingCourse(null); setEditingTeacherCourse(course); }
+        }}
+      />;
+    }
     // 若当前正在编辑自建课程，渲染教师端专属自建课程编辑器
     if (editingTeacherCourse) {
       return (
         <TeacherCourseEditor
           course={editingTeacherCourse}
           onBack={() => setEditingTeacherCourse(null)}
+          onAiEdit={currentCourse => {
+            setEditingTeacherCourse(currentCourse);
+            setAiEditingCourse(currentCourse);
+            setIsAiCourseCreatorOpen(true);
+          }}
           onUpdateCourse={(updatedCourse) => {
             setCustomCourses(prev => prev.map(c => c.id === updatedCourse.id ? { ...c, ...updatedCourse } : c));
             setEditingTeacherCourse(updatedCourse);
@@ -1437,6 +1505,13 @@ export default function Personal({
 
           {/* 创建课程按钮（自建课程及全部视图下均提供快捷入口） */}
           {(teachingCourseTab === 'custom' || teachingCourseTab === 'all') && (
+            <div className="flex items-center gap-2 mb-2">
+            <button
+              onClick={() => { setAiEditingCourse(null); setEditingTeacherCourse(null); setIsAiCourseCreatorOpen(true); }}
+              className="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-violet-600 hover:from-blue-700 hover:to-violet-700 text-white rounded-md text-xs font-medium transition-colors flex items-center shadow-xs cursor-pointer"
+            >
+              <Sparkles className="w-3.5 h-3.5 mr-1.5" />AI 创课
+            </button>
             <button
               onClick={() => {
                 setNewCourseName('');
@@ -1447,11 +1522,12 @@ export default function Personal({
                 setDropdownSearchKeyword('');
                 setIsCreateCourseModalOpen(true);
               }}
-              className="mb-2 px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-medium transition-colors flex items-center shadow-xs cursor-pointer"
+              className="px-3.5 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-md text-xs font-medium transition-colors flex items-center shadow-xs cursor-pointer"
             >
               <Plus className="w-3.5 h-3.5 mr-1" />
               创建自建课程
             </button>
+            </div>
           )}
         </div>
 
@@ -2534,7 +2610,7 @@ export default function Personal({
       {/* 页面主体：左侧边栏 + 右侧主内容 */}
       <div className="flex-1 flex overflow-hidden">
         {/* 左侧边栏 */}
-        <aside className={`${isSidebarOpen ? 'w-60' : 'w-20'} transition-all duration-300 bg-white border-r border-slate-200 flex flex-col shrink-0 h-full shadow-sm z-20 relative select-none`}>
+        {!isAiCourseWorkspace && <aside className={`${isSidebarOpen ? 'w-60' : 'w-20'} transition-all duration-300 bg-white border-r border-slate-200 flex flex-col shrink-0 h-full shadow-sm z-20 relative select-none`}>
           {/* 折叠控制与角色指示 */}
           <div className="p-3 border-b border-slate-100 flex items-center justify-between">
             {isSidebarOpen ? (
@@ -2729,7 +2805,7 @@ export default function Personal({
               );
             })}
           </div>
-        </aside>
+        </aside>}
 
         {/* 右侧主工作台内容区 */}
         <main className="flex-1 flex flex-col min-w-0 bg-[#f8fafc] overflow-y-auto">

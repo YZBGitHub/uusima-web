@@ -48,9 +48,15 @@ interface TeacherCourseEditorProps {
     gradient?: string;
     theme?: string;
     isCustom?: boolean;
+    status?: '已发布' | '未发布';
+    chapters?: TeacherChapter[];
+    audience?: string;
+    objectives?: string[];
+    totalHours?: number;
   };
   onBack: () => void;
   onUpdateCourse?: (updatedCourse: any) => void;
+  onAiEdit?: (currentCourse: any) => void;
 }
 
 // 截图一中的 7 种课程类型
@@ -64,13 +70,17 @@ const COURSE_TYPES = [
   '岗位认证课'
 ];
 
-export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: TeacherCourseEditorProps) {
+export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, onAiEdit }: TeacherCourseEditorProps) {
   const [activeMenu, setActiveMenu] = useState('chapters');
   const [editingTask, setEditingTask] = useState<TeacherTask | null>(null);
   const [courseTitle, setCourseTitle] = useState(course.title || '自建特色课程');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
-  const [isPublished, setIsPublished] = useState(true);
+  const [isPublished, setIsPublished] = useState(course.status === '已发布');
   const [toastMsg, setToastMsg] = useState('');
+  const [courseDesc, setCourseDesc] = useState(course.desc || '');
+  const [courseAudience, setCourseAudience] = useState(course.audience || '');
+  const [courseObjectives, setCourseObjectives] = useState((course.objectives || []).join('\n'));
+  const [courseHours, setCourseHours] = useState(course.totalHours || 0);
 
   // 1. 课程类型状态（截图一中的7种之一，默认取传入的category或专业核心课）
   const [selectedType, setSelectedType] = useState<string>(
@@ -91,7 +101,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
   ];
 
   // 章节与教学任务步骤数据（2. 已完全去除试学）
-  const [chapters, setChapters] = useState<TeacherChapter[]>([
+  const [chapters, setChapters] = useState<TeacherChapter[]>(() => course.chapters ?? [
     {
       id: 1,
       title: '第一章：课程导引与项目基础环境配置',
@@ -113,6 +123,32 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
       ]
     }
   ]);
+
+  const getCourseSnapshot = (overrides: Record<string, unknown> = {}) => ({
+    ...course,
+    title: courseTitle.trim() || course.title,
+    category: selectedType,
+    desc: courseDesc,
+    audience: courseAudience,
+    objectives: courseObjectives.split('\n').map(item => item.trim()).filter(Boolean),
+    totalHours: courseHours,
+    chapters,
+    tasksCount: chapters.reduce((sum, chapter) => sum + chapter.tasks.length, 0),
+    status: isPublished ? '已发布' : '未发布',
+    ...overrides,
+  });
+
+  const persistCourse = (overrides: Record<string, unknown> = {}) => {
+    onUpdateCourse?.(getCourseSnapshot(overrides));
+  };
+
+  const updateChapters = (nextChapters: TeacherChapter[]) => {
+    setChapters(nextChapters);
+    persistCourse({
+      chapters: nextChapters,
+      tasksCount: nextChapters.reduce((sum, chapter) => sum + chapter.tasks.length, 0),
+    });
+  };
 
   const [selectedTaskIds, setSelectedTaskIds] = useState<string[]>([]);
 
@@ -138,7 +174,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
         }
       ]
     };
-    setChapters([...chapters, newChapter]);
+    updateChapters([...chapters, newChapter]);
     showToast('已成功添加新章节！');
   };
 
@@ -149,7 +185,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
       return;
     }
     if (confirm(`确定要删除选中的 ${selectedTaskIds.length} 个任务步骤吗？`)) {
-      setChapters(prev => prev.map(c => ({
+      updateChapters(chapters.map(c => ({
         ...c,
         tasks: c.tasks.filter(t => !selectedTaskIds.includes(t.id))
       })));
@@ -160,7 +196,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
 
   // 任务步骤更新回调
   const handleSaveTaskStep = (updatedTask: TeacherTask) => {
-    setChapters(prev => prev.map(c => ({
+    updateChapters(chapters.map(c => ({
       ...c,
       tasks: c.tasks.map(t => t.id === updatedTask.id ? { ...t, ...updatedTask } : t)
     })));
@@ -558,9 +594,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
                 <button
                   onClick={() => {
                     setIsEditingTitle(false);
-                    if (onUpdateCourse) {
-                      onUpdateCourse({ ...course, title: courseTitle, category: selectedType });
-                    }
+                    persistCourse();
                     showToast('课程名称已更新');
                   }}
                   className="px-2.5 py-1 bg-blue-600 text-white text-xs rounded-md font-medium hover:bg-blue-700 cursor-pointer"
@@ -595,9 +629,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
                     key={typeName}
                     onClick={() => {
                       setSelectedType(typeName);
-                      if (onUpdateCourse) {
-                        onUpdateCourse({ ...course, category: typeName });
-                      }
+                      persistCourse({ category: typeName });
                       showToast(`课程类型已变更为：${typeName}`);
                     }}
                     className={`px-2.5 py-1 rounded-md text-xs transition-all cursor-pointer ${isCurrent
@@ -622,6 +654,15 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
             <ArrowLeft className="w-3.5 h-3.5 mr-1 text-slate-500" /> 返回我的课程
           </button>
 
+          {onAiEdit && (
+            <button
+              onClick={() => onAiEdit(getCourseSnapshot())}
+              className="px-3.5 py-1.5 bg-gradient-to-r from-blue-600 to-violet-600 text-white rounded-lg text-xs font-semibold hover:from-blue-700 hover:to-violet-700 transition-colors flex items-center cursor-pointer shadow-2xs"
+            >
+              <Sparkles className="w-3.5 h-3.5 mr-1" /> AI 编课
+            </button>
+          )}
+
           <button
             onClick={() => showToast('已进入课程学生端预览模式')}
             className="px-3.5 py-1.5 bg-blue-50 text-[#1890ff] rounded-lg text-xs font-semibold hover:bg-blue-100 transition-colors flex items-center border border-blue-200/60 cursor-pointer"
@@ -632,6 +673,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
           <button
             onClick={() => {
               setIsPublished(!isPublished);
+              persistCourse({ status: isPublished ? '未发布' : '已发布' });
               showToast(isPublished ? '课程已设为下线草稿状态' : '课程已成功发布至备课中心');
             }}
             className={`px-3.5 py-1.5 rounded-lg text-xs font-bold transition-colors flex items-center cursor-pointer shadow-2xs ${isPublished
@@ -694,7 +736,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
 
                 <div className="flex items-center space-x-2.5">
                   <button
-                    onClick={() => showToast('教学大纲与章节已全部保存')}
+                    onClick={() => { persistCourse(); showToast('教学大纲与章节已全部保存'); }}
                     className="px-3.5 py-1.5 bg-[#1890ff] text-white rounded-lg text-xs font-semibold hover:bg-blue-600 transition-colors flex items-center shadow-2xs cursor-pointer"
                   >
                     <Save className="w-3.5 h-3.5 mr-1" /> 保存大纲
@@ -726,7 +768,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
                           onClick={() => {
                             const title = prompt('请输入修改后的章名称：', chapter.title);
                             if (title && title.trim()) {
-                              setChapters(chapters.map(c => c.id === chapter.id ? { ...c, title: title.trim() } : c));
+                              updateChapters(chapters.map(c => c.id === chapter.id ? { ...c, title: title.trim() } : c));
                               showToast('章名称已更新');
                             }
                           }}
@@ -737,11 +779,11 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
                         <button
                           onClick={() => {
                             const newTask: TeacherTask = {
-                              id: `${chapter.id}-${chapter.tasks.length + 1}`,
+                              id: crypto.randomUUID(),
                               title: `${chapter.tasks.length + 1} 任务：新增教学实践（图文）`,
                               type: 'text'
                             };
-                            setChapters(chapters.map(c => c.id === chapter.id ? { ...c, tasks: [...c.tasks, newTask] } : c));
+                            updateChapters(chapters.map(c => c.id === chapter.id ? { ...c, tasks: [...c.tasks, newTask] } : c));
                             showToast('已为本章新增任务步骤');
                           }}
                           className="text-xs text-emerald-600 hover:text-emerald-700 cursor-pointer flex items-center ml-2"
@@ -794,7 +836,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
                               </button>
                               <button
                                 onClick={() => {
-                                  setChapters(chapters.map(c => c.id === chapter.id ? { ...c, tasks: c.tasks.filter(t => t.id !== task.id) } : c));
+                                  updateChapters(chapters.map(c => c.id === chapter.id ? { ...c, tasks: c.tasks.filter(t => t.id !== task.id) } : c));
                                   showToast('任务已删除');
                                 }}
                                 className="text-xs text-red-500 hover:text-red-600 cursor-pointer"
@@ -839,19 +881,32 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse }: 
                   </select>
                 </div>
                 <div>
-                  <label className="font-semibold text-slate-700 block mb-1">课程简要说明与教学目标</label>
+                  <label className="font-semibold text-slate-700 block mb-1">课程简介</label>
                   <textarea
                     rows={4}
-                    defaultValue={course.desc || '本课程由主讲教师校本自建，涵盖核心理论教学与综合实践上机环节。'}
+                    value={courseDesc}
+                    onChange={event => setCourseDesc(event.target.value)}
                     className="w-full px-3.5 py-2 border border-slate-200 rounded-lg text-xs outline-none focus:border-blue-500 resize-none bg-white"
                   />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1" htmlFor="course-audience">适用对象</label>
+                    <input id="course-audience" value={courseAudience} onChange={event => setCourseAudience(event.target.value)} placeholder="例如：高职计算机专业二年级学生" className="w-full px-3.5 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" />
+                  </div>
+                  <div>
+                    <label className="font-semibold text-slate-700 block mb-1" htmlFor="course-hours">课程总课时</label>
+                    <input id="course-hours" type="number" min={0} value={courseHours} onChange={event => setCourseHours(Math.max(0, Number(event.target.value) || 0))} className="w-full px-3.5 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500" />
+                  </div>
+                </div>
+                <div>
+                  <label className="font-semibold text-slate-700 block mb-1" htmlFor="course-objectives">教学目标（每行一项）</label>
+                  <textarea id="course-objectives" rows={5} value={courseObjectives} onChange={event => setCourseObjectives(event.target.value)} placeholder="填写本课程的知识、能力与实训目标" className="w-full px-3.5 py-2 border border-slate-200 rounded-lg outline-none focus:border-blue-500 resize-y bg-white" />
                 </div>
                 <div className="pt-2">
                   <button
                     onClick={() => {
-                      if (onUpdateCourse) {
-                        onUpdateCourse({ ...course, title: courseTitle, category: selectedType });
-                      }
+                      persistCourse();
                       showToast('课程基本信息已保存');
                     }}
                     className="px-5 py-2 bg-[#1890ff] text-white rounded-lg font-bold text-xs hover:bg-blue-600 cursor-pointer shadow-2xs"
