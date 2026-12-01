@@ -4,6 +4,7 @@ import {
   type CourseGenerationRequest,
   type CourseGenerationResponse,
 } from './aiCourseModel';
+import { generateLocalCourse } from './localCourseGeneration';
 
 export async function readCourseSource(file: File): Promise<AiCourseSource> {
   if (!file.size) throw new Error(`“${file.name}”是空文件，请上传包含内容的文件。`);
@@ -31,32 +32,16 @@ export async function readCourseSource(file: File): Promise<AiCourseSource> {
   return { id: crypto.randomUUID(), name: file.name, size: file.size, mimeType, content };
 }
 
+/** All course creation/editing runs locally so the dist directory works on static hosting. */
 export async function generateCoursePlan(
   request: CourseGenerationRequest,
   signal?: AbortSignal,
 ): Promise<CourseGenerationResponse> {
-  let response: Response;
-  try {
-    response = await fetch('/api/courses/generate', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
-      signal,
-    });
-  } catch (error) {
-    if (signal?.aborted) throw error;
-    throw new Error('无法连接建课服务，请检查网络后重试。');
-  }
-  const result = await response.json().catch(() => null);
-  if (!response.ok) throw new Error(result?.error || '课程生成失败，请稍后重试。');
-  if (!Array.isArray(result?.plan?.chapters) || (!request.previousPlan && !result.plan.chapters.length) || !['ai', 'demo'].includes(result.mode)) {
-    throw new Error('建课服务返回的数据不完整，请重试。');
-  }
-  return result;
+  signal?.throwIfAborted();
+  return generateLocalCourse(request, signal);
 }
 
 export async function getCourseAiStatus(signal?: AbortSignal): Promise<{ mode: 'ai' | 'demo' }> {
-  const response = await fetch('/api/courses/status', { signal });
-  if (!response.ok) throw new Error('建课服务暂时不可用。');
-  return response.json();
+  signal?.throwIfAborted();
+  return { mode: 'demo' };
 }
