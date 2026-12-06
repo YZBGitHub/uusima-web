@@ -478,12 +478,12 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
   };
 
   return (
-    <div className="h-full flex flex-col p-6 bg-[#f4f7f9] overflow-hidden space-y-4">
+    <div className="personal-studies h-full flex flex-col p-6 bg-[#f4f7f9] overflow-hidden space-y-4">
       
       {/* ========================================================
           0. 顶层主 Tab 导航栏：我学的课 / 我的任务
       ======================================================== */}
-      <div className="shrink-0 bg-white rounded-xl shadow-[0_1px_4px_rgba(0,0,0,0.03)] border border-slate-200/80 px-6 pt-3 pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div className="personal-page-tabs shrink-0 bg-white rounded-xl shadow-[0_1px_4px_rgba(0,0,0,0.03)] border border-slate-200/80 px-6 pt-3 pb-0 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div className="flex items-center space-x-8">
           <button
             type="button"
@@ -533,9 +533,9 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
           1. Tab 1：我学的课（默认激活，一屏完整展示，多余内容使用滚动条）
       ======================================================== */}
       {activeMainTab === 'courses' && (
-        <div className="flex-1 min-h-0 bg-white rounded-xl shadow-[0_1px_4px_rgba(0,0,0,0.03)] border border-slate-200/80 flex flex-col overflow-hidden">
+        <div className="personal-study-section flex-1 min-h-0 bg-white rounded-xl shadow-[0_1px_4px_rgba(0,0,0,0.03)] border border-slate-200/80 flex flex-col overflow-hidden">
           {/* 顶部标题与 Tab 栏 (固定在顶部) */}
-          <div className="shrink-0 p-5 pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="personal-study-heading shrink-0 p-5 pb-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div className="flex items-center space-x-3">
               <div className="w-1.5 h-5 bg-blue-600 rounded-full" />
               <h2 className="text-lg font-bold text-slate-800 tracking-tight">我学的课</h2>
@@ -594,7 +594,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
                 return (
                   <div 
                     key={course.id} 
-                    className="border border-slate-200/90 rounded-xl bg-white hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
+                    className="personal-study-course-card border border-slate-200/90 rounded-xl bg-white hover:border-blue-300 hover:shadow-md transition-all flex flex-col justify-between overflow-hidden group"
                   >
                     {/* 1. 顶部：封面图 + 类别标签 */}
                     <div className="relative w-full h-32 bg-slate-900 overflow-hidden shrink-0">
@@ -617,7 +617,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
                     </div>
 
                     {/* 2. 中部：课程名称与学习进度百分比 */}
-                    <div className="p-3.5 flex-1 flex flex-col justify-between">
+                    <div className="personal-study-card-body p-3.5 flex-1 flex flex-col justify-between">
                       <div>
                         <h3 
                           className="text-xs font-bold text-slate-800 line-clamp-1 hover:text-blue-600 transition-colors" 
@@ -741,7 +741,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
           </div>
 
           {/* 课程底部吸底分页栏 (固定在底部，一屏始终可见) */}
-          <div className="shrink-0 px-5 py-3 bg-slate-50/70 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 gap-2">
+          <div className="personal-pagination shrink-0 px-5 py-3 bg-slate-50/70 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between text-xs text-slate-500 gap-2">
             <div className="flex items-center space-x-3">
               <span>
                 共 <strong className="text-slate-800">{totalCourseItems}</strong> 门课程
@@ -809,7 +809,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
           2. Tab 2：我的任务
       ======================================================== */}
       {activeMainTab === 'tasks' && (
-        <div className="flex-1 min-h-0 bg-white rounded-xl shadow-[0_1px_4px_rgba(0,0,0,0.03)] border border-slate-200/80 flex flex-col overflow-hidden p-5">
+        <div className="personal-study-section flex-1 min-h-0 bg-white rounded-xl shadow-[0_1px_4px_rgba(0,0,0,0.03)] border border-slate-200/80 flex flex-col overflow-hidden p-5">
           
           {/* 顶部标题与 Tab 栏 */}
           <div className="shrink-0 flex flex-col sm:flex-row sm:items-center justify-between pb-4 border-b border-slate-100 gap-3">
@@ -1058,7 +1058,7 @@ export default function StudentStudies({ onNavigate, onStartStudy }: StudentStud
         {/* 任务表格（支持内部滚动与吸底分页） */}
         <div className="flex-1 min-h-0 mt-3.5 border border-slate-200 rounded-xl overflow-hidden bg-white shadow-sm flex flex-col justify-between">
           <div className="overflow-x-auto flex-1 min-h-0 overflow-y-auto">
-            <table className="w-full text-left border-collapse">
+            <table className="personal-data-table w-full text-left border-collapse">
               <thead className="sticky top-0 z-10">
                 <tr className="bg-slate-50/95 backdrop-blur-xs text-slate-500 text-xs border-b border-slate-200 font-semibold">
                   <th className="py-3 px-4 w-12 text-center">序号</th>

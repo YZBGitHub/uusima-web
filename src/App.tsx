@@ -53,6 +53,7 @@ export default function App() {
     | "invite-records"
     | "mobile-success"
     | "platform-operation"
+    | "course-hall"
     | "dataset-hall"
     | "lab-hall"
     | "teaching-management"
@@ -60,7 +61,7 @@ export default function App() {
     | "course-study"
     | "course-detail"
     | "student-studies"
-  >((new URLSearchParams(window.location.search).get("view") as any) || "student-studies");
+  >((new URLSearchParams(window.location.search).get("view") as any) || "course-hall");
   const [currentCourseData, setCurrentCourseData] = useState<any>(null);
   const [currentLearningTask, setCurrentLearningTask] = useState<{ taskTitle?: string; courseName?: string } | null>(null);
   const [isNavOpen, setIsNavOpen] = useState(false);

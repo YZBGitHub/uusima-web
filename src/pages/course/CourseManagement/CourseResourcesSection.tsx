@@ -1,15 +1,18 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, Edit3, File, Folder, FolderPlus, HardDrive, Loader2, Trash2, Upload, X } from 'lucide-react';
+import { ArrowLeft, Edit3, Folder, FolderPlus, HardDrive, Loader2, Trash2, Upload, X } from 'lucide-react';
+import CourseResourceContentsList from './CourseResourceContentsList';
 import {
-  accessCourseResources, assertResourceCapacity, USER_RESOURCE_LIMIT, CourseResourceFolder,
-  folderSize, formatResourceSize, resourceSize,
+  accessCourseResources, assertResourceCapacity, USER_RESOURCE_LIMIT, CourseResourceFolder, CourseResourceKey, CourseResourceChapter,
+  folderSize, formatResourceSize, resourceSize, childResourceFolders, folderAncestors,
+  folderFileCount, removeResourceFolder, saveResourceFolder,
 } from './courseResourceStorage';
 
 const primaryButton = 'inline-flex items-center justify-center gap-1.5 rounded bg-[#409eff] px-4 py-2 text-sm text-white hover:bg-[#66b1ff] disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer';
 const secondaryButton = 'inline-flex items-center justify-center gap-1.5 rounded border border-slate-200 px-4 py-2 text-sm text-slate-600 hover:bg-slate-50 disabled:opacity-50 cursor-pointer';
 
-export default function CourseResourcesSection({ courseId, showToast }: {
-  courseId: number;
+export default function CourseResourcesSection({ courseId, showToast, chapters = [] }: {
+  courseId: CourseResourceKey;
+  chapters?: readonly CourseResourceChapter[];
   showToast: (message: string) => void;
 }) {
   const [folders, setFolders] = useState<CourseResourceFolder[]>([]);
@@ -20,7 +23,7 @@ export default function CourseResourcesSection({ courseId, showToast }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [reload, setReload] = useState(0);
-  const [folderForm, setFolderForm] = useState<{ id?: string; name: string; remark: string; shared: boolean } | null>(null);
+  const [folderForm, setFolderForm] = useState<{ id?: string; name: string; remark: string; parentId?: string | null } | null>(null);
   const [formError, setFormError] = useState('');
   const [deletion, setDeletion] = useState<{ folderId: string; fileId?: string; name: string } | null>(null);
   const uploadRef = useRef<HTMLInputElement>(null);
@@ -57,6 +60,9 @@ export default function CourseResourcesSection({ courseId, showToast }: {
   useEffect(() => { if (deletion) cancelRef.current?.focus(); }, [deletion]);
 
   const selectedFolder = folders.find(folder => folder.id === selectedFolderId);
+  const visibleFolders = childResourceFolders(folders, selectedFolder?.id ?? null);
+  const ancestors = folderAncestors(folders, selectedFolder?.id ?? null);
+  const linkedChapters = (folderId: string) => chapters.filter(chapter => chapter.resourceFolderId === folderId);
   const usedBytes = resourceSize(folders);
   const fileCount = folders.reduce((count, folder) => count + folder.files.length, 0);
 
@@ -80,20 +86,7 @@ export default function CourseResourcesSection({ courseId, showToast }: {
   const saveFolder = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!folderForm || busy) return;
-    const name = folderForm.name.trim();
-    if (!name) { setFormError('请输入文件夹名称'); return; }
-    if (folders.some(folder => folder.id !== folderForm.id && folder.name === name)) {
-      setFormError('文件夹名称已存在，请使用其他名称'); return;
-    }
-    const success = await mutate(current => {
-      if (current.some(folder => folder.id !== folderForm.id && folder.name === name)) throw new Error('文件夹名称已存在，请使用其他名称。');
-      const fields = { name, remark: folderForm.remark.trim(), shared: folderForm.shared };
-      if (folderForm.id) {
-        if (!current.some(folder => folder.id === folderForm.id)) throw new Error('文件夹已被删除，请刷新列表。');
-        return current.map(folder => folder.id === folderForm.id ? { ...folder, ...fields } : folder);
-      }
-      return [...current, { id: crypto.randomUUID(), ...fields, files: [] }];
-    }, folderForm.id ? '文件夹已更新' : '文件夹已创建');
+    const success = await mutate(current => saveResourceFolder(current, folderForm), folderForm.id ? '文件夹已更新' : '文件夹已创建');
     if (success) setFolderForm(null);
   };
 
@@ -119,14 +112,14 @@ export default function CourseResourcesSection({ courseId, showToast }: {
     if (!deletion || busy) return;
     const success = await mutate(current => deletion.fileId
       ? current.map(folder => folder.id === deletion.folderId ? { ...folder, files: folder.files.filter(file => file.id !== deletion.fileId) } : folder)
-      : current.filter(folder => folder.id !== deletion.folderId), deletion.fileId ? '文件已删除' : '文件夹及其文件已删除');
+      : removeResourceFolder(current, deletion.folderId, chapters), deletion.fileId ? '文件已删除' : '文件夹及其文件已删除');
     if (success) setDeletion(null);
   };
 
   const modalKeys = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.key === 'Escape' && !busy) { setFolderForm(null); setDeletion(null); }
     if (event.key !== 'Tab') return;
-    const controls = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled), input, textarea')) as HTMLElement[];
+    const controls = Array.from(event.currentTarget.querySelectorAll('button:not(:disabled), input, textarea, select')) as HTMLElement[];
     const first = controls[0];
     const last = controls[controls.length - 1];
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last?.focus(); }
@@ -139,7 +132,7 @@ export default function CourseResourcesSection({ courseId, showToast }: {
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <h3 className="flex items-center gap-2 text-base font-semibold text-slate-800"><HardDrive className="h-5 w-5 text-[#409eff]" />课程资源</h3>
-            <p className="mt-2 text-slate-500">管理本课程的文件资源，按文件夹设置共享。</p>
+            <p className="mt-2 text-slate-500">管理本课程的文件资源，支持子文件夹，并可将一级文件夹关联到课程章节。</p>
             <p className="mt-2 text-xs leading-5 text-slate-400">容量说明：10 GB 为当前用户的总资源容量，所有课程共用；本课程上传的文件计入用户已用空间。</p>
           </div>
           <div className="text-right">
@@ -157,55 +150,56 @@ export default function CourseResourcesSection({ courseId, showToast }: {
       <div className="rounded-lg border border-slate-200 bg-white">
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 p-4">
           <div className="flex min-w-0 items-center gap-3">
-            {selectedFolder && <button type="button" onClick={() => setSelectedFolderId(null)} className={secondaryButton}><ArrowLeft className="h-4 w-4" />返回</button>}
+            {selectedFolder && <button type="button" onClick={() => setSelectedFolderId(selectedFolder.parentId || null)} className={secondaryButton}><ArrowLeft className="h-4 w-4" />返回</button>}
             <h4 className="break-all font-medium text-slate-800">{selectedFolder ? selectedFolder.name : '文件夹列表'}</h4>
             {busy && <span role="status" className="inline-flex shrink-0 items-center gap-1 text-xs text-slate-400"><Loader2 className="h-3.5 w-3.5 animate-spin" />保存中</span>}
           </div>
-          {selectedFolder ? <>
-            <input ref={uploadRef} type="file" multiple hidden onChange={uploadFiles} />
-            <button type="button" disabled={busy || loading || loadFailed} onClick={() => uploadRef.current?.click()} className={primaryButton}><Upload className="h-4 w-4" />上传文件</button>
-          </> : <button type="button" disabled={busy || loading || loadFailed} onClick={() => { setFormError(''); setFolderForm({ name: '', remark: '', shared: false }); }} className={primaryButton}><FolderPlus className="h-4 w-4" />新建文件夹</button>}
+          <div className="flex items-center gap-3">
+            {selectedFolder && <>
+              <input ref={uploadRef} type="file" multiple hidden onChange={uploadFiles} />
+              <button type="button" disabled={busy || loading || loadFailed} onClick={() => uploadRef.current?.click()} className={primaryButton}><Upload className="h-4 w-4" />上传文件</button>
+            </>}
+            <button type="button" disabled={busy || loading || loadFailed} onClick={() => { setFormError(''); setError(''); setFolderForm({ name: '', remark: '', parentId: selectedFolder?.id ?? null }); }} className={selectedFolder ? secondaryButton : primaryButton}><FolderPlus className="h-4 w-4" />{selectedFolder ? '新建子文件夹' : '新建文件夹'}</button>
+          </div>
         </div>
-        {selectedFolder && <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-slate-100 px-4 py-3 text-xs text-slate-500"><span className="break-all">备注：{selectedFolder.remark || '暂无备注'}</span><span>文件夹大小：{formatResourceSize(folderSize(selectedFolder))}</span><span>{selectedFolder.shared ? '已开启共享' : '未共享'}</span></div>}
+        {selectedFolder && <>
+          <nav aria-label="文件夹路径" className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-3 text-xs text-slate-500">
+            <button type="button" onClick={() => setSelectedFolderId(null)} className="cursor-pointer text-[#409eff] hover:underline">全部文件夹</button>
+            {ancestors.map((folder, index) => <React.Fragment key={folder.id}><span>/</span>{index === ancestors.length - 1 ? <span aria-current="page" className="break-all">{folder.name}</span> : <button type="button" onClick={() => setSelectedFolderId(folder.id)} className="break-all text-[#409eff] hover:underline">{folder.name}</button>}</React.Fragment>)}
+          </nav>
+          <div className="flex flex-wrap gap-x-6 gap-y-2 border-b border-slate-100 px-4 py-3 text-xs text-slate-500"><span className="break-all">备注：{selectedFolder.remark || '暂无备注'}</span><span>文件夹大小：{formatResourceSize(folderSize(selectedFolder, folders))}</span></div>
+        </>}
 
-        <div className="overflow-x-auto">
-          {selectedFolder ? (
-            <table className="w-full min-w-[640px] text-left">
-              <thead className="bg-slate-50 text-slate-500"><tr>{['名称', '大小', '类型', '上传时间', '操作'].map(label => <th key={label} className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {selectedFolder.files.map(file => <tr key={file.id} className="hover:bg-slate-50/60">
-                  <td className="max-w-xs px-4 py-4"><span className="flex items-center gap-2"><File className="h-4 w-4 shrink-0 text-[#409eff]" /><span className="break-all">{file.name}</span></span></td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{formatResourceSize(file.size)}</td>
-                  <td className="max-w-40 break-all px-4 py-4 text-slate-500">{file.type}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{new Date(file.uploadedAt).toLocaleString('zh-CN', { hour12: false })}</td>
-                  <td className="px-4 py-4"><button type="button" disabled={busy} onClick={() => setDeletion({ folderId: selectedFolder.id, fileId: file.id, name: file.name })} className="cursor-pointer text-red-500 hover:text-red-600 disabled:opacity-50" aria-label={`删除文件 ${file.name}`}>删除</button></td>
-                </tr>)}
-                {!selectedFolder.files.length && <tr><td colSpan={5} className="px-4 py-16 text-center text-slate-400">暂无文件，点击“上传文件”添加课程资源</td></tr>}
-              </tbody>
-            </table>
-          ) : (
-            <table className="w-full min-w-[740px] text-left">
-              <thead className="bg-slate-50 text-slate-500"><tr>{['文件夹名称', '备注', '文件数', '文件夹大小', '是否共享', '操作'].map(label => <th key={label} className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
-              <tbody className="divide-y divide-slate-100">
-                {!loading && !loadFailed && folders.map(folder => <tr key={folder.id} className="hover:bg-slate-50/60">
+        {selectedFolder ? <CourseResourceContentsList
+          folder={selectedFolder}
+          folders={folders}
+          busy={busy}
+          onOpenFolder={setSelectedFolderId}
+          onEditFolder={folder => { setFormError(''); setError(''); setFolderForm({ id: folder.id, name: folder.name, remark: folder.remark }); }}
+          onDeleteFolder={folder => setDeletion({ folderId: folder.id, name: folder.name })}
+          onDeleteFile={file => setDeletion({ folderId: selectedFolder.id, fileId: file.id, name: file.name })}
+        /> : <div className="overflow-x-auto">
+          <table className="w-full min-w-[740px] text-left">
+            <thead className="bg-slate-50 text-slate-500"><tr>{['文件夹名称', '备注', '文件数', '文件夹大小', '章节关联', '操作'].map(label => <th key={label} className="px-4 py-3 font-medium">{label}</th>)}</tr></thead>
+            <tbody className="divide-y divide-slate-100">
+              {!loading && !loadFailed && visibleFolders.map(folder => {
+                const associated = linkedChapters(folder.id);
+                return <tr key={folder.id} className="hover:bg-slate-50/60">
                   <td className="max-w-xs px-4 py-4"><button type="button" onClick={() => setSelectedFolderId(folder.id)} className="flex cursor-pointer items-center gap-2 text-[#409eff] hover:underline"><Folder className="h-5 w-5 shrink-0" /><span className="break-all text-left">{folder.name}</span></button></td>
                   <td className="max-w-64 px-4 py-4 text-slate-500"><p className="line-clamp-2 break-all" title={folder.remark}>{folder.remark || '—'}</p></td>
-                  <td className="px-4 py-4 text-slate-500">{folder.files.length}</td>
-                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{formatResourceSize(folderSize(folder))}</td>
-                  <td className="px-4 py-4"><div className="flex items-center gap-2">
-                    <button type="button" role="switch" aria-checked={folder.shared} aria-label={`共享文件夹 ${folder.name}`} disabled={busy} onClick={() => mutate(current => current.map(item => item.id === folder.id ? { ...item, shared: !folder.shared } : item), folder.shared ? '已关闭文件夹共享' : '已开启文件夹共享')} className={`relative h-5 w-10 shrink-0 cursor-pointer rounded-full transition-colors disabled:opacity-50 ${folder.shared ? 'bg-[#409eff]' : 'bg-slate-300'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-[left] ${folder.shared ? 'left-[22px]' : 'left-0.5'}`} /></button>
-                    <span className="whitespace-nowrap text-xs text-slate-400">{folder.shared ? '已共享' : '未共享'}</span>
-                  </div></td>
+                  <td className="px-4 py-4 text-slate-500">{folderFileCount(folder, folders)}</td>
+                  <td className="whitespace-nowrap px-4 py-4 text-slate-500">{formatResourceSize(folderSize(folder, folders))}</td>
+                  <td className="max-w-xs px-4 py-4 text-xs text-slate-500">{associated.length ? associated.map(chapter => <p key={chapter.id} className="break-all leading-6 text-[#409eff]">被「{chapter.title}」章节关联</p>) : '未关联章节'}</td>
                   <td className="px-4 py-4"><div className="flex gap-3">
-                    <button type="button" disabled={busy} onClick={() => { setFormError(''); setFolderForm({ id: folder.id, name: folder.name, remark: folder.remark, shared: folder.shared }); }} aria-label={`编辑文件夹 ${folder.name}`} className="cursor-pointer text-[#409eff] disabled:opacity-50"><Edit3 className="h-4 w-4" /></button>
-                    <button type="button" disabled={busy} onClick={() => setDeletion({ folderId: folder.id, name: folder.name })} aria-label={`删除文件夹 ${folder.name}`} className="cursor-pointer text-red-500 disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
+                    <button type="button" disabled={busy} onClick={() => { setFormError(''); setError(''); setFolderForm({ id: folder.id, name: folder.name, remark: folder.remark }); }} aria-label={`编辑文件夹 ${folder.name}`} className="cursor-pointer text-[#409eff] disabled:opacity-50"><Edit3 className="h-4 w-4" /></button>
+                    <button type="button" disabled={busy || associated.length > 0} title={associated.length ? '请先在课程章节中解除绑定后再删除' : '删除文件夹'} onClick={() => setDeletion({ folderId: folder.id, name: folder.name })} aria-label={`删除文件夹 ${folder.name}`} className="cursor-pointer text-red-500 disabled:cursor-not-allowed disabled:opacity-50"><Trash2 className="h-4 w-4" /></button>
                   </div></td>
-                </tr>)}
-                {(loading || loadFailed || !folders.length) && <tr><td colSpan={6} className="px-4 py-16 text-center text-slate-400">{loading ? '正在加载课程资源…' : loadFailed ? '课程资源加载失败，请重试' : '暂无文件夹，点击“新建文件夹”添加课程资源'}</td></tr>}
-              </tbody>
-            </table>
-          )}
-        </div>
+                </tr>;
+              })}
+              {(loading || loadFailed || !visibleFolders.length) && <tr><td colSpan={6} className="px-4 py-12 text-center text-slate-400">{loading ? '正在加载课程资源…' : loadFailed ? '课程资源加载失败，请重试' : '暂无文件夹，点击“新建文件夹”添加课程资源'}</td></tr>}
+            </tbody>
+          </table>
+        </div>}
       </div>
 
       {folderForm && <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/30 p-4" onKeyDown={modalKeys}>
@@ -214,7 +208,6 @@ export default function CourseResourcesSection({ courseId, showToast }: {
           <div className="space-y-4 p-5">
             <div><label htmlFor="resource-folder-name" className="mb-2 block">文件夹名称 <span className="text-red-500">*</span></label><input id="resource-folder-name" autoFocus required maxLength={100} value={folderForm.name} onChange={event => { setFolderForm({ ...folderForm, name: event.target.value }); setFormError(''); }} placeholder="请输入文件夹名称" className="h-9 w-full rounded border border-slate-200 px-3 outline-none focus:border-[#409eff]" /></div>
             <div><label htmlFor="resource-folder-remark" className="mb-2 block">备注</label><textarea id="resource-folder-remark" maxLength={500} rows={3} value={folderForm.remark} onChange={event => setFolderForm({ ...folderForm, remark: event.target.value })} placeholder="请输入文件夹备注" className="w-full resize-y rounded border border-slate-200 px-3 py-2 outline-none focus:border-[#409eff]" /><p className="mt-1 text-right text-xs text-slate-400">{folderForm.remark.length}/500</p></div>
-            <label className="flex cursor-pointer items-center gap-2"><input type="checkbox" checked={folderForm.shared} onChange={event => setFolderForm({ ...folderForm, shared: event.target.checked })} className="accent-[#409eff]" />共享此文件夹</label>
             {formError && <p role="alert" className="text-red-500">{formError}</p>}
             {error && <p role="alert" className="text-red-500">{error}</p>}
           </div>
@@ -225,7 +218,7 @@ export default function CourseResourcesSection({ courseId, showToast }: {
       {deletion && <div className="fixed inset-0 z-[200] flex items-center justify-center bg-black/30 p-4" onKeyDown={modalKeys}>
         <div role="dialog" aria-modal="true" aria-labelledby="resource-delete-title" aria-describedby="resource-delete-description" className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl">
           <h3 id="resource-delete-title" className="text-base font-semibold">{deletion.fileId ? '删除文件' : '删除文件夹'}</h3>
-          <p id="resource-delete-description" className="mt-4 break-all leading-6 text-slate-500">确定删除“{deletion.name}”吗？{deletion.fileId ? '该文件将被移除。' : '文件夹内的所有文件也将一并删除。'}此操作无法撤销。</p>
+          <p id="resource-delete-description" className="mt-4 break-all leading-6 text-slate-500">确定删除“{deletion.name}”吗？{deletion.fileId ? '该文件将被移除。' : '文件夹内的所有子文件夹和文件也将一并删除。'}此操作无法撤销。</p>
           {error && <p role="alert" className="mt-3 text-red-500">{error}</p>}
           <div className="mt-6 flex justify-end gap-3"><button ref={cancelRef} type="button" disabled={busy} onClick={() => setDeletion(null)} className={secondaryButton}>取消</button><button type="button" disabled={busy} onClick={confirmDelete} className="cursor-pointer rounded bg-red-500 px-4 py-2 text-white hover:bg-red-600 disabled:opacity-50">{busy ? '删除中…' : '确认删除'}</button></div>
         </div>

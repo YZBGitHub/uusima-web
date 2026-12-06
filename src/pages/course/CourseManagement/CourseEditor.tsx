@@ -6,11 +6,19 @@ import {
 import StepEditorModal from './StepEditorModal';
 import CourseAiAssistantSection from './CourseAiAssistantSection';
 import CourseResourcesSection from './CourseResourcesSection';
+import CourseChapterEditorModal from './CourseChapterEditorModal';
+import ChapterResourceBinding, { useChapterResourceFolders } from './ChapterResourceBinding';
+import { loadCourseChapters, saveCourseChapters } from './courseChapterStorage';
+import type { CourseResourceChapter } from './courseResourceStorage';
 import SkillGraphImportModals, { SkillCategory, ImportType } from '../TeacherCourseManagement/SkillGraphImportModal';
 
 interface CourseEditorProps {
   onBack: () => void;
   courseId: number;
+}
+
+interface DeveloperChapter extends CourseResourceChapter {
+  tasks: { id: string; title: string; type: string; hasTrial: boolean }[];
 }
 
 export default function CourseEditor({ onBack, courseId }: CourseEditorProps) {
@@ -32,7 +40,7 @@ export default function CourseEditor({ onBack, courseId }: CourseEditorProps) {
     { id: 'graph', label: '技能图谱', icon: Target },
   ];
 
-  const chapters = [
+  const defaultChapters: DeveloperChapter[] = [
     {
       id: 1, 
       title: '第一章：图片标注',
@@ -48,6 +56,15 @@ export default function CourseEditor({ onBack, courseId }: CourseEditorProps) {
       ]
     }
   ];
+
+  const [chapters, setChapters] = useState<DeveloperChapter[]>(() => loadCourseChapters(courseId, defaultChapters));
+  const [editingChapter, setEditingChapter] = useState<DeveloperChapter | null>(null);
+  const chapterResourceFolders = useChapterResourceFolders(courseId, activeMenu === 'chapters' && chapters.some(chapter => !!chapter.resourceFolderId));
+
+  const saveChapters = () => {
+    try { saveCourseChapters(courseId, chapters); showToast('课程章节信息已保存'); }
+    catch (reason) { showToast(reason instanceof Error ? reason.message : '章节保存失败，请重试'); }
+  };
 
   const typeConfig: Record<string, { label: string, color: string }> = {
     text: { label: '图文', color: 'bg-emerald-100 text-emerald-600 border-emerald-200' },
@@ -277,7 +294,7 @@ export default function CourseEditor({ onBack, courseId }: CourseEditorProps) {
             <CourseAiAssistantSection courseId={courseId} onSaved={showToast} />
           )}
           {activeMenu === 'resources' && (
-            <CourseResourcesSection courseId={courseId} showToast={showToast} />
+            <CourseResourcesSection courseId={courseId} chapters={chapters} showToast={showToast} />
           )}
           {activeMenu === 'chapters' && (
             <div className="bg-white rounded-xl shadow-sm border border-slate-200 p-6">
@@ -287,7 +304,7 @@ export default function CourseEditor({ onBack, courseId }: CourseEditorProps) {
                   <Plus className="w-4 h-4 mr-1" /> 新增章/项目
                 </button>
                 <div className="flex items-center space-x-3">
-                  <button onClick={() => showToast('课程章节信息已保存')} className="px-4 py-1.5 bg-[#1890ff] text-white rounded text-sm hover:bg-blue-600 transition-colors cursor-pointer">保存</button>
+                  <button onClick={saveChapters} className="px-4 py-1.5 bg-[#1890ff] text-white rounded text-sm hover:bg-blue-600 transition-colors cursor-pointer">保存</button>
                   <button onClick={() => showToast('已设置为试学')} className="px-4 py-1.5 bg-blue-200 text-blue-700 rounded text-sm hover:bg-blue-300 transition-colors cursor-pointer">试学</button>
                   <button onClick={() => showToast('已取消试学')} className="px-4 py-1.5 bg-slate-200 text-slate-600 rounded text-sm hover:bg-slate-300 transition-colors cursor-pointer">取消试学</button>
                   <button onClick={() => showToast('已批量删除所选任务')} className="px-4 py-1.5 bg-red-200 text-red-600 rounded text-sm hover:bg-red-300 transition-colors cursor-pointer">批量删除</button>
@@ -303,8 +320,9 @@ export default function CourseEditor({ onBack, courseId }: CourseEditorProps) {
                       <input type="checkbox" className="mr-3 rounded border-slate-300 text-[#1890ff] focus:ring-[#1890ff]" />
                       <ChevronDown className="w-4 h-4 text-slate-400 mr-2 cursor-pointer" />
                       <span className="font-bold text-slate-800 text-sm">{chapter.title}</span>
-                      <Edit3 className="w-3.5 h-3.5 ml-2 text-[#1890ff] cursor-pointer opacity-0 group-hover:opacity-100 transition-opacity" />
+                      <button type="button" onClick={() => setEditingChapter(chapter)} aria-label={`编辑章节 ${chapter.title}`} className="ml-2 cursor-pointer text-[#1890ff] opacity-0 group-hover:opacity-100 focus-visible:opacity-100 transition-opacity"><Edit3 className="w-3.5 h-3.5" /></button>
                     </div>
+                    {(chapter.remark || chapter.resourceFolderId) && <div className="space-y-1 border-b border-slate-100 px-4 py-2 text-xs text-slate-500">{chapter.remark && <p className="break-all leading-6">章节备注：{chapter.remark}</p>}<ChapterResourceBinding folderId={chapter.resourceFolderId} resources={chapterResourceFolders} onOpenResources={() => setActiveMenu('resources')} /></div>}
                     {/* Tasks */}
                     <div className="divide-y divide-slate-100">
                       {chapter.tasks.map(task => (
@@ -705,6 +723,13 @@ export default function CourseEditor({ onBack, courseId }: CourseEditorProps) {
           )}
         </div>
       </div>
+
+      {editingChapter && <CourseChapterEditorModal courseId={courseId} chapter={editingChapter} onClose={() => setEditingChapter(null)} onSave={fields => {
+        const next = chapters.map(chapter => chapter.id === editingChapter.id ? { ...chapter, ...fields } : chapter);
+        saveCourseChapters(courseId, next);
+        setChapters(next);
+        showToast('章节信息已保存');
+      }} />}
 
       {/* 步骤独立编辑弹窗 */}
       {editingTask && (

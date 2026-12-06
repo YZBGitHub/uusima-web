@@ -13,17 +13,85 @@ export interface CourseResourceFolder {
   id: string;
   name: string;
   remark: string;
-  shared: boolean;
+  // Retain the legacy flag when editing old records; sharing is no longer exposed.
+  shared?: boolean;
+  parentId?: string | null;
   files: CourseResourceFile[];
 }
 
 export interface CourseResources {
-  courseId: number;
+  courseId: CourseResourceKey;
   folders: CourseResourceFolder[];
 }
 
-export const folderSize = (folder: CourseResourceFolder) => folder.files.reduce((sum, file) => sum + file.size, 0);
+export type CourseResourceKey = number | string;
+export const teacherCourseResourceKey = (id: number): CourseResourceKey => `teacher:${id}`;
+
+export interface CourseResourceChapter {
+  id: number;
+  title: string;
+  remark?: string;
+  resourceFolderId?: string;
+}
+
+export const rootResourceFolders = (folders: CourseResourceFolder[]) => folders.filter(folder => !folder.parentId);
+export const childResourceFolders = (folders: CourseResourceFolder[], parentId: string | null) => folders.filter(folder => (folder.parentId || null) === parentId);
+
+export function folderDescendantIds(folders: CourseResourceFolder[], id: string): Set<string> {
+  const result = new Set([id]);
+  const pending = [id];
+  while (pending.length) {
+    const parentId = pending.pop()!;
+    folders.forEach(folder => {
+      if (folder.parentId === parentId && !result.has(folder.id)) { result.add(folder.id); pending.push(folder.id); }
+    });
+  }
+  return result;
+}
+
+export function folderAncestors(folders: CourseResourceFolder[], id: string | null): CourseResourceFolder[] {
+  const result: CourseResourceFolder[] = [];
+  const seen = new Set<string>();
+  let current = folders.find(folder => folder.id === id);
+  while (current && !seen.has(current.id)) {
+    seen.add(current.id);
+    result.unshift(current);
+    current = folders.find(folder => folder.id === current!.parentId);
+  }
+  return result;
+}
+
+export function folderSize(folder: CourseResourceFolder, folders: CourseResourceFolder[] = [folder]) {
+  const ids = folderDescendantIds(folders, folder.id);
+  return folders.filter(item => ids.has(item.id)).reduce((sum, item) => sum + item.files.reduce((total, file) => total + file.size, 0), 0);
+}
+export function folderFileCount(folder: CourseResourceFolder, folders: CourseResourceFolder[]) {
+  const ids = folderDescendantIds(folders, folder.id);
+  return folders.filter(item => ids.has(item.id)).reduce((sum, item) => sum + item.files.length, 0);
+}
 export const resourceSize = (folders: CourseResourceFolder[]) => folders.reduce((sum, folder) => sum + folderSize(folder), 0);
+
+export function saveResourceFolder(folders: CourseResourceFolder[], input: { id?: string; name: string; remark: string; parentId?: string | null }, createId: () => string = () => crypto.randomUUID()) {
+  const name = input.name.trim();
+  if (!name) throw new Error('请输入文件夹名称。');
+  const existing = input.id ? folders.find(folder => folder.id === input.id) : undefined;
+  if (input.id && !existing) throw new Error('文件夹已被删除，请刷新列表。');
+  const parentId = existing ? existing.parentId || null : input.parentId || null;
+  if (parentId && !folders.some(folder => folder.id === parentId)) throw new Error('上级文件夹已被删除，请返回资源列表。');
+  if (folders.some(folder => folder.id !== input.id && (folder.parentId || null) === parentId && folder.name === name)) throw new Error('当前目录已存在同名文件夹，请使用其他名称。');
+  const fields = { name, remark: input.remark.trim(), parentId };
+  return existing ? folders.map(folder => folder.id === existing.id ? { ...folder, ...fields } : folder) : [...folders, { id: createId(), ...fields, files: [] }];
+}
+
+export function removeResourceFolder(folders: CourseResourceFolder[], id: string, chapters: readonly CourseResourceChapter[]) {
+  const ids = folderDescendantIds(folders, id);
+  if (chapters.some(chapter => chapter.resourceFolderId && ids.has(chapter.resourceFolderId))) throw new Error('文件夹已被章节关联，请先在课程章节中解除绑定后再删除。');
+  return folders.filter(folder => !ids.has(folder.id));
+}
+
+export function validateChapterFolder(folders: CourseResourceFolder[], folderId: string | undefined) {
+  if (folderId && !rootResourceFolders(folders).some(folder => folder.id === folderId)) throw new Error('关联文件夹不存在或不是一级文件夹，请重新选择。');
+}
 
 export function assertResourceCapacity(userUsedBytes: number, addedBytes: number) {
   if (!Number.isSafeInteger(addedBytes) || addedBytes < 0 || userUsedBytes + addedBytes > USER_RESOURCE_LIMIT) {
@@ -31,7 +99,7 @@ export function assertResourceCapacity(userUsedBytes: number, addedBytes: number
   }
 }
 
-export function resourceSnapshot(courses: CourseResources[], courseId: number) {
+export function resourceSnapshot(courses: CourseResources[], courseId: CourseResourceKey) {
   return {
     folders: courses.find(course => course.courseId === courseId)?.folders ?? [],
     userUsedBytes: courses.reduce((sum, course) => sum + resourceSize(course.folders), 0),
@@ -61,7 +129,7 @@ function openResourceDatabase(): Promise<IDBDatabase> {
 // 当前项目使用单用户本地原型，数据库汇总该用户全部课程资源。
 // 在同一读写事务中读取全部课程并修改，避免跨课程、跨标签页绕过用户容量限制。
 export async function accessCourseResources(
-  courseId: number,
+  courseId: CourseResourceKey,
   update?: (folders: CourseResourceFolder[], userUsedBytes: number) => CourseResourceFolder[],
 ): Promise<ReturnType<typeof resourceSnapshot>> {
   const database = await openResourceDatabase();

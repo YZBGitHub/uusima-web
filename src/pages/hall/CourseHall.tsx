@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp, Search, Bot, BookOpen, Activity, Sparkles } from 'lucide-react';
 import AppHeader from '../../components/AppHeader';
+import './halls.css';
 
 export default function CourseHall({ onNavigate }: { onNavigate?: (view: string, extra?: any) => void }) {
   const [isTenantOpen, setIsTenantOpen] = useState(false);
@@ -148,9 +149,10 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
   });
 
   return (
-    <div className="min-h-screen bg-[#f5f7f9] flex flex-col font-sans">
+    <div className="hall-page hall-course-page min-h-screen bg-[#f5f7f9] flex flex-col font-sans">
       {/* Header */}
       <AppHeader
+        className="hall-header"
         activeTab="course-hall"
         activeTenant={activeTenant}
         onNavigate={onNavigate}
@@ -158,13 +160,13 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
       />
 
       {/* Main Content */}
-      <div className="flex-1 w-full max-w-[1440px] mx-auto pb-10">
+      <div className="hall-course-main flex-1 w-full max-w-[1440px] mx-auto pb-10">
 
         {/* Search & Filter Top Section */}
-        <div className="bg-[#eff2f6] px-8 py-6 rounded-b-xl border border-slate-200 border-t-0 mb-6">
-          <div className="flex items-center justify-between mb-8">
+        <div className="hall-course-filters bg-[#eff2f6] px-8 py-6 rounded-b-xl border border-slate-200 border-t-0 mb-6">
+          <div className="hall-heading flex items-center justify-between mb-8">
             <div className="flex items-center space-x-3">
-              <div className="w-10 h-10 bg-blue-100 text-blue-500 rounded-lg flex items-center justify-center shadow-sm">
+              <div className="hall-heading-icon w-10 h-10 bg-blue-100 text-blue-500 rounded-lg flex items-center justify-center shadow-sm">
                 <BookOpen className="w-6 h-6" />
               </div>
               <div>
@@ -173,7 +175,7 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
               </div>
             </div>
 
-            <div className="flex items-center border border-slate-200 bg-white rounded-md overflow-hidden w-96 shadow-sm">
+            <div className="hall-course-search flex items-center border border-slate-200 bg-white rounded-md overflow-hidden w-96 shadow-sm">
               <div className="relative flex-1 border-r border-slate-200">
                 <select className="w-full appearance-none px-3 py-2 text-sm text-slate-600 bg-transparent outline-none cursor-pointer">
                   <option value="">请选择标签</option>
@@ -204,14 +206,14 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
           </div>
 
           <div className="space-y-4">
-            <div className="flex items-start">
+            <div className="hall-filter-row flex items-start">
               <div className="text-sm font-medium text-slate-700 w-20 shrink-0 mt-1.5">专业：</div>
               <div className="flex flex-wrap gap-2 flex-1 relative pr-16">
                 {majors.map(m => (
                   <button
                     key={m}
                     onClick={() => setSelectedMajor(m)}
-                    className={`px-3 py-1.5 text-sm rounded ${selectedMajor === m ? 'bg-blue-100 text-blue-600 border border-blue-200' : 'text-slate-600 hover:text-blue-500 border border-transparent'}`}
+                    className={`hall-filter-chip px-3 py-1.5 text-sm rounded ${selectedMajor === m ? 'bg-blue-100 text-blue-600 border border-blue-200' : 'text-slate-600 hover:text-blue-500 border border-transparent'}`}
                   >
                     {m}
                   </button>
@@ -227,14 +229,14 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
             </div>
 
             {isFilterExpanded && (
-              <div className="flex items-start">
+              <div className="hall-filter-row flex items-start">
                 <div className="text-sm font-medium text-slate-700 w-20 shrink-0 mt-1.5">课程类型：</div>
                 <div className="flex flex-wrap gap-2 flex-1 relative">
                   {types.map(t => (
                     <button
                       key={t}
                       onClick={() => setSelectedType(t)}
-                      className={`px-3 py-1.5 text-sm rounded ${selectedType === t ? 'bg-blue-100 text-blue-600 border border-blue-200' : 'text-slate-600 hover:text-blue-500 border border-transparent'}`}
+                      className={`hall-filter-chip px-3 py-1.5 text-sm rounded ${selectedType === t ? 'bg-blue-100 text-blue-600 border border-blue-200' : 'text-slate-600 hover:text-blue-500 border border-transparent'}`}
                     >
                       {t}
                     </button>
@@ -245,15 +247,15 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
           </div>
         </div>
 
-        <div className="px-8">
+        <div className="hall-course-results px-8">
           {/* Tabs & Only Purchased Filter */}
-          <div className="flex items-center justify-between border-b border-slate-200 mb-6 pb-2">
+          <div className="hall-course-toolbar flex items-center justify-between border-b border-slate-200 mb-6 pb-2">
             <div className="flex items-center space-x-6">
               {['默认排序', '最新', '使用最多'].map(tab => (
                 <button
                   key={tab}
                   onClick={() => setActiveSort(tab)}
-                  className={`text-sm pb-2 -mb-2.5 transition-colors relative ${activeSort === tab ? 'text-blue-600 font-medium' : 'text-slate-500 hover:text-slate-800'}`}
+                  className={`hall-sort-option text-sm pb-2 -mb-2.5 transition-colors relative ${activeSort === tab ? 'text-blue-600 font-medium' : 'text-slate-500 hover:text-slate-800'}`}
                 >
                   {tab}
                   {activeSort === tab && (
@@ -276,14 +278,14 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
 
           {/* Cards Grid */}
           {filteredCourses.length > 0 ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
+            <div className="hall-card-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
               {filteredCourses.map(course => (
                 <div 
                   key={course.id} 
                   onClick={() => onNavigate?.('course-detail', course)}
-                  className="bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-slate-100 overflow-hidden flex flex-col cursor-pointer group"
+                  className="hall-course-card bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-slate-100 overflow-hidden flex flex-col cursor-pointer group"
                 >
-                  <div className={`h-36 w-full relative bg-gradient-to-br ${course.gradient} overflow-hidden flex items-center justify-center p-4`}>
+                  <div className={`hall-course-cover h-36 w-full relative bg-gradient-to-br ${course.gradient} overflow-hidden flex items-center justify-center p-4`}>
                     {course.isCustom ? (
                       <div className="absolute top-2 left-2 bg-emerald-600 text-white text-[11px] font-medium px-2 py-0.5 rounded shadow-sm z-10 flex items-center">
                         <Sparkles className="w-3 h-3 mr-1" />
@@ -300,14 +302,14 @@ export default function CourseHall({ onNavigate }: { onNavigate?: (view: string,
                     <h3 className="text-white font-bold text-lg text-center relative z-10 shadow-sm opacity-90 group-hover:opacity-100 transition-opacity leading-tight px-2">{course.title}</h3>
                   </div>
 
-                  <div className="p-4 flex flex-col flex-1">
-                    <h3 className="text-[15px] font-bold text-slate-800 mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors">{course.title}</h3>
+                  <div className="hall-card-body p-4 flex flex-col flex-1">
+                    <h3 className="hall-card-title text-[15px] font-bold text-slate-800 mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors">{course.title}</h3>
 
                     <div className="flex items-center mb-3 text-xs">
                       <span className="text-blue-500 font-medium truncate pr-2">{course.category}</span>
                     </div>
 
-                    <p className="text-xs text-slate-500 mb-4 line-clamp-2 leading-relaxed flex-1">
+                    <p className="hall-card-description text-xs text-slate-500 mb-4 line-clamp-2 leading-relaxed flex-1">
                       课程概述：{course.desc}
                     </p>
 

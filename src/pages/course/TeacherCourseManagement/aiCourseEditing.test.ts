@@ -77,3 +77,15 @@ test('重新进入 AI 编辑保留视频、习题和实验数据，避免退回�
   const updated = applyAiCoursePlan(course, plan);
   assert.equal(updated.chapters[0].tasks[0].subtitlesUrl, '/course-examples/data-analysis.vtt');
 });
+
+test('章节备注和课程资源关联在 AI 编辑往返后保持，旧响应省略字段时不丢失绑定', () => {
+  const course = { ...existing, chapters: existing.chapters!.map(chapter => ({ ...chapter, remark: '保留本章实验要求', resourceFolderId: 'root-folder' })) };
+  const plan = toAiCoursePlan(course);
+  assert.equal(plan.chapters[0].remark, '保留本章实验要求');
+  assert.equal(plan.chapters[0].resourceFolderId, 'root-folder');
+  delete plan.chapters[0].remark;
+  delete plan.chapters[0].resourceFolderId;
+  const saved = applyAiCoursePlan(course, plan);
+  assert.equal(saved.chapters[0].remark, '保留本章实验要求');
+  assert.equal(saved.chapters[0].resourceFolderId, 'root-folder');
+});

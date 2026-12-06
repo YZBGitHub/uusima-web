@@ -8,6 +8,7 @@
     "build": "vite build",
     "preview": "vite preview",
     "start": "vite preview --host=0.0.0.0 --port=3000",
+    "test:course-resources": "node --import tsx --test src/pages/course/CourseManagement/courseResourceStorage.test.ts src/pages/course/CourseManagement/courseChapterStorage.test.ts src/pages/course/CourseManagement/courseResourceEditors.test.tsx",
     "test:course-ai": "node --import tsx --test src/pages/course/TeacherCourseManagement/localCourseGeneration.test.ts src/pages/course/TeacherCourseManagement/aiCourseService.test.ts src/pages/course/TeacherCourseManagement/aiCourseEditing.test.ts",
     "clean": "rm -rf dist",
     "lint": "tsc --noEmit",

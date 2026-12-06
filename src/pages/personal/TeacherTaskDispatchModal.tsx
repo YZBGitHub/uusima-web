@@ -414,9 +414,9 @@ export default function TeacherTaskDispatchModal({
 
   return (
     <div className="fixed inset-0 bg-black/45 backdrop-blur-2xs flex items-center justify-center z-[200] p-4 sm:p-6 overflow-y-auto">
-      <div className="bg-white rounded-2xl shadow-2xl w-full max-w-6xl overflow-hidden border border-slate-200/80 flex flex-col my-auto max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
+      <div className="personal-dialog-panel personal-dispatch-dialog bg-white rounded-2xl shadow-2xl w-full max-w-6xl overflow-hidden border border-slate-200/80 flex flex-col my-auto max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
         {/* 弹窗顶部标头 */}
-        <div className="px-8 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between bg-white shrink-0">
+        <div className="personal-dialog-heading px-8 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between bg-white shrink-0">
           <div className="flex items-start space-x-3">
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block mt-0.5" />
             <div>

@@ -64,6 +64,7 @@ import OrdersManagement from '../operation/OrdersManagement';
 import LabManagement from '../operation/LabManagement';
 import TeacherTeaching from './TeacherTeaching';
 import StudentStudies from './StudentStudies';
+import './personal.css';
 import CourseLearning from '../course/CourseLearning';
 import TeacherCourseEditor from '../course/TeacherCourseManagement/TeacherCourseEditor';
 import AiCourseCreator from '../course/TeacherCourseManagement/AiCourseCreator';
@@ -909,7 +910,7 @@ export default function Personal({
     const isDone = isCompleted || course.progress === 100;
 
     return (
-      <div className="flex flex-col border border-slate-200/90 rounded-xl overflow-hidden bg-white hover:shadow-md transition-all group">
+      <div className="personal-home-course-card flex flex-col border border-slate-200/90 rounded-xl overflow-hidden bg-white hover:shadow-md transition-all group">
         <div className="w-full h-[130px] shrink-0 bg-blue-50 relative overflow-hidden">
           <img
             src={course.cover}
@@ -922,7 +923,7 @@ export default function Personal({
             </div>
           )}
         </div>
-        <div className="flex-1 p-4 flex flex-col justify-between">
+        <div className="personal-home-card-body flex-1 p-4 flex flex-col justify-between">
           <div>
             <h3 className="text-sm font-bold text-slate-800 line-clamp-1" title={course.title}>{course.title}</h3>
             <p className="text-xs text-slate-500 line-clamp-1 mt-0.5">{course.courseName}</p>
@@ -986,9 +987,9 @@ export default function Personal({
 
   // 1. 学生主页视图
   const renderStudentHome = () => (
-    <div className="p-6 space-y-6 overflow-y-auto flex-1">
+    <div className="personal-home personal-student-home p-6 space-y-6 overflow-y-auto flex-1">
       {/* Top Banner */}
-      <div className="bg-white rounded-xl p-8 flex items-center justify-between shadow-sm relative overflow-hidden">
+      <div className="personal-welcome bg-white rounded-xl p-8 flex items-center justify-between shadow-sm relative overflow-hidden">
         <div className="flex items-center space-x-12 z-10">
           <h1 className="text-xl font-bold text-slate-800">
             Hi, <span className="mx-1">杨振邦</span> 同学 欢迎回来~
@@ -1041,7 +1042,7 @@ export default function Personal({
       </div>
 
       {/* Stats Row */}
-      <div className="grid grid-cols-5 gap-4">
+      <div className="personal-metrics grid grid-cols-5 gap-4">
         <div className="bg-white p-5 rounded-xl shadow-sm flex items-center justify-between">
           <div>
             <p className="text-sm text-slate-500 mb-1">待办任务</p>
@@ -1109,9 +1110,9 @@ export default function Personal({
       </div>
 
       {/* Content Panels */}
-      <div className="grid grid-cols-2 gap-4">
+      <div className="personal-home-panels grid grid-cols-2 gap-4">
         {/* Left Panel */}
-        <div className="bg-white rounded-xl shadow-sm p-6 flex flex-col h-[500px]">
+        <div className="personal-home-panel bg-white rounded-xl shadow-sm p-6 flex flex-col h-[500px]">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-800">我的任务</h2>
             <CourseSearchDropdown placeholder="检索任务课程..." />
@@ -1146,7 +1147,7 @@ export default function Personal({
         </div>
 
         {/* Right Panel */}
-        <div className="bg-white rounded-xl shadow-sm p-6 flex flex-col h-[500px]">
+        <div className="personal-home-panel bg-white rounded-xl shadow-sm p-6 flex flex-col h-[500px]">
           <div className="flex items-center justify-between">
             <h2 className="text-lg font-bold text-slate-800">我的自学</h2>
             <CourseSearchDropdown placeholder="检索自学课程..." />
@@ -1185,9 +1186,9 @@ export default function Personal({
 
   // 2. 教师主页视图
   const renderTeacherHome = () => (
-    <div className="p-6 space-y-6 overflow-y-auto flex-1">
+    <div className="personal-home personal-teacher-home p-6 space-y-6 overflow-y-auto flex-1">
       {/* Top Banner */}
-      <div className="bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 rounded-xl p-8 text-white shadow-sm relative overflow-hidden">
+      <div className="personal-welcome personal-teacher-welcome bg-gradient-to-r from-blue-600 via-indigo-600 to-indigo-700 rounded-xl p-8 text-white shadow-sm relative overflow-hidden">
         <div className="relative z-10">
           <div className="flex items-center space-x-3 mb-2">
             <span className="px-2.5 py-0.5 rounded-full bg-white/20 text-xs backdrop-blur-sm">教师授课工作台</span>
@@ -1206,7 +1207,7 @@ export default function Personal({
       </div>
 
       {/* 教学数据指标 */}
-      <div className="grid grid-cols-4 gap-4">
+      <div className="personal-metrics grid grid-cols-4 gap-4">
         <div className="bg-white p-5 rounded-xl border border-slate-100 shadow-sm">
           <div className="flex items-center justify-between text-slate-500 mb-2">
             <span className="text-xs">主讲课程</span>
@@ -1246,7 +1247,7 @@ export default function Personal({
 
       {/* 快捷操作与班级教学活动 */}
       <div className="grid grid-cols-3 gap-6">
-        <div className="col-span-2 bg-white rounded-xl p-6 border border-slate-100 shadow-sm">
+        <div className="personal-home-panel col-span-2 bg-white rounded-xl p-6 border border-slate-100 shadow-sm">
           <div className="flex items-center justify-between mb-4">
             <h3 className="font-bold text-slate-800">我负责的授课班级</h3>
             <button
@@ -1263,7 +1264,7 @@ export default function Personal({
               { name: '软件工程2201班', course: 'Python程序设计进阶', students: 50, rate: 69, status: '待开始' },
               { name: '大数据应用2202班', course: '智能实验分析导论', students: 43, rate: 91, status: '已完成' },
             ].map((cls, idx) => (
-              <div key={idx} className="flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors">
+              <div key={idx} className="personal-class-row flex items-center justify-between p-3 rounded-lg border border-slate-100 hover:border-slate-200 transition-colors">
                 <div>
                   <div className="flex items-center space-x-2">
                     <span className="text-xs font-bold text-slate-800">{cls.name}</span>
@@ -1293,7 +1294,7 @@ export default function Personal({
 
   // 3. 考试竞赛通用视图
   const renderExamsView = () => (
-    <div className="p-6 space-y-6 overflow-y-auto flex-1">
+    <div className="personal-home personal-exams p-6 space-y-6 overflow-y-auto flex-1">
       <div className="flex items-center justify-between bg-white p-6 rounded-xl border border-slate-100 shadow-sm">
         <div>
           <h2 className="text-lg font-bold text-slate-800">考试与竞赛中心</h2>
@@ -1310,7 +1311,7 @@ export default function Personal({
           { title: '全国大学生人工智能创新大赛校内选拔赛', type: '学科竞赛', time: '2024-11-15 09:00 - 18:00', duration: '9小时', status: '报名中', tagColor: 'bg-amber-100 text-amber-700' },
           { title: 'Python程序设计阶段性实训考核', type: '技能考查', time: '2024-10-10 10:00 - 11:30', duration: '90分钟', status: '已结束', tagColor: 'bg-slate-100 text-slate-600' },
         ].map((item, idx) => (
-          <div key={idx} className="bg-white rounded-xl p-5 border border-slate-200 hover:shadow-md transition-shadow flex flex-col justify-between">
+          <div key={idx} className="personal-exam-card bg-white rounded-xl p-5 border border-slate-200 hover:shadow-md transition-shadow flex flex-col justify-between">
             <div>
               <div className="flex items-center justify-between mb-3">
                 <span className={`text-[11px] px-2 py-0.5 rounded font-medium ${item.tagColor}`}>{item.type}</span>
@@ -1447,9 +1448,9 @@ export default function Personal({
     const isAllFilteredSelected = filteredCourses.length > 0 && filteredCourses.every(c => selectedCourseIds.includes(c.id));
 
     return (
-      <div className="flex-1 flex flex-col bg-white overflow-hidden">
+      <div className="personal-courses-view flex-1 flex flex-col bg-white overflow-hidden">
         {/* 顶部 Tab 栏（全部 vs 已购课程 vs 自建课程）与 创建课程按钮 */}
-        <div className="px-6 pt-3.5 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
+        <div className="personal-courses-tabs px-6 pt-3.5 border-b border-slate-200 flex items-center justify-between bg-white shrink-0">
           <div className="flex space-x-8">
             <button
               onClick={() => {
@@ -1532,7 +1533,7 @@ export default function Personal({
         </div>
 
         {/* 筛选、搜索与视图切换栏 */}
-        <div className="px-6 py-3 border-b border-slate-100 bg-white space-y-2.5 shrink-0">
+        <div className="personal-courses-filters px-6 py-3 border-b border-slate-100 bg-white space-y-2.5 shrink-0">
           <div className="flex items-center justify-between">
             {/* 课程类型标签列表 */}
             <div className="flex items-center space-x-1.5 text-xs flex-1 flex-wrap gap-y-1.5">
@@ -1696,7 +1697,7 @@ export default function Personal({
         )}
 
         {/* 主列表区域：支持卡片展示与列表展示 */}
-        <div className="flex-1 p-5 overflow-y-auto bg-slate-50/50">
+        <div className="personal-courses-list flex-1 p-5 overflow-y-auto bg-slate-50/50">
           {filteredCourses.length === 0 ? (
             <div className="h-64 flex flex-col items-center justify-center text-slate-400">
               <BookOpen className="w-12 h-12 text-slate-300 mb-2" />
@@ -1714,7 +1715,7 @@ export default function Personal({
                 return (
                   <div
                     key={course.id}
-                    className={`rounded-lg overflow-hidden transition-all flex flex-col justify-between group relative ${isSelected
+                    className={`personal-catalog-card rounded-lg overflow-hidden transition-all flex flex-col justify-between group relative ${isSelected
                       ? 'ring-2 ring-blue-500 shadow-md bg-white'
                       : isCustom
                         ? 'bg-white border-2 border-emerald-400/90 hover:border-emerald-500 hover:shadow-lg shadow-emerald-500/5'
@@ -1819,7 +1820,7 @@ export default function Personal({
                     </div>
 
                     {/* 中间信息区 */}
-                    <div className="p-3 flex-1 flex flex-col justify-between">
+                    <div className="personal-catalog-card-body p-3 flex-1 flex flex-col justify-between">
                       <div>
                         {/* 标题 */}
                         <h4
@@ -1977,7 +1978,7 @@ export default function Personal({
             /* 列表展示模式 */
             <div className="bg-white rounded-xl border border-slate-200 overflow-hidden shadow-2xs">
               <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+                <table className="personal-data-table w-full text-left border-collapse">
                   <thead>
                     <tr className="bg-slate-50/90 border-b border-slate-200 text-[11px] font-semibold text-slate-500 select-none">
                       <th className="py-3 px-4 w-12 text-center">
@@ -2204,7 +2205,7 @@ export default function Personal({
         </div>
 
         {/* 底部分页区 */}
-        <div className="px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 shrink-0">
+        <div className="personal-pagination px-6 py-3 bg-white border-t border-slate-200 flex items-center justify-between text-xs text-slate-500 shrink-0">
           <div className="flex items-center space-x-4">
             <span>共 {filteredCourses.length} 条</span>
             <div className="relative">
@@ -2298,7 +2299,7 @@ export default function Personal({
         </div>
 
         {/* 任务指标卡 */}
-        <div className="grid grid-cols-4 gap-4">
+        <div className="personal-metrics grid grid-cols-4 gap-4">
           <div className="bg-white p-4 rounded-xl border border-slate-100 shadow-xs">
             <span className="text-xs text-slate-500">已发布任务总数</span>
             <div className="text-xl font-bold text-slate-800 mt-1">16 <span className="text-xs text-slate-400 font-normal">个</span></div>
@@ -2464,9 +2465,9 @@ export default function Personal({
   };
 
   return (
-    <div className="h-screen flex flex-col bg-[#f4f7f9] font-sans text-slate-800 overflow-hidden">
+    <div className={`${(currentRole === 'student' || currentRole === 'teacher') && !isAiCourseWorkspace && !editingTeacherCourse && activeMenu !== 'course-learning' ? 'personal-workspace' : ''} h-screen flex flex-col bg-[#f4f7f9] font-sans text-slate-800 overflow-hidden`}>
       {/* 顶部 Header */}
-      <header className="bg-white px-6 py-3 flex items-center justify-between border-b border-slate-100 shrink-0 z-40 sticky top-0 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
+      <header className="personal-header bg-white px-6 py-3 flex items-center justify-between border-b border-slate-100 shrink-0 z-40 sticky top-0 shadow-[0_1px_3px_rgba(0,0,0,0.02)]">
         <div className="flex items-center space-x-10">
           {/* Logo */}
           <div
@@ -2610,7 +2611,7 @@ export default function Personal({
       {/* 页面主体：左侧边栏 + 右侧主内容 */}
       <div className="flex-1 flex overflow-hidden">
         {/* 左侧边栏 */}
-        {!isAiCourseWorkspace && <aside className={`${isSidebarOpen ? 'w-60' : 'w-20'} transition-all duration-300 bg-white border-r border-slate-200 flex flex-col shrink-0 h-full shadow-sm z-20 relative select-none`}>
+        {!isAiCourseWorkspace && <aside className={`personal-sidebar ${isSidebarOpen ? 'w-60' : 'w-20'} transition-all duration-300 bg-white border-r border-slate-200 flex flex-col shrink-0 h-full shadow-sm z-20 relative select-none`}>
           {/* 折叠控制与角色指示 */}
           <div className="p-3 border-b border-slate-100 flex items-center justify-between">
             {isSidebarOpen ? (
@@ -2808,7 +2809,7 @@ export default function Personal({
         </aside>}
 
         {/* 右侧主工作台内容区 */}
-        <main className="flex-1 flex flex-col min-w-0 bg-[#f8fafc] overflow-y-auto">
+        <main className="personal-main flex-1 flex flex-col min-w-0 bg-[#f8fafc] overflow-y-auto">
           {renderMainContent()}
         </main>
       </div>
@@ -2821,7 +2822,7 @@ export default function Personal({
             onClick={() => setIsRoleModalOpen(false)}
           />
 
-          <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-sm overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-200">
+          <div className="personal-dialog-panel relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-sm overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-200">
             {/* 弹窗 Header */}
             <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
               <h3 className="text-base font-bold text-slate-800">切换角色</h3>
@@ -2937,7 +2938,7 @@ export default function Personal({
                 setIsCourseDropdownOpen(false);
               }}
             />
-            <div className="relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-200">
+            <div className="personal-dialog-panel relative bg-white rounded-2xl shadow-2xl border border-slate-100 w-full max-w-3xl max-h-[88vh] flex flex-col overflow-hidden z-10 animate-in fade-in zoom-in-95 duration-200">
               {/* 弹窗头部 */}
               <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50/70 shrink-0">
                 <div className="flex items-center space-x-3">

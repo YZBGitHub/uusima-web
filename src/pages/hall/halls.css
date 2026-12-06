@@ -1,0 +1,157 @@
+/* Hall-only presentation. Original branding, content, assets and handlers are retained. */
+.hall-page {
+  background: #f5f5f7;
+  color: #1d1d1f;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  font-optical-sizing: auto;
+  -webkit-font-smoothing: antialiased;
+}
+.hall-page .hall-header {
+  min-height: 76px;
+  padding: 18px 32px;
+  gap: 24px;
+  background: rgb(255 255 255 / 92%);
+  backdrop-filter: blur(20px) saturate(150%);
+  border-color: #e8e8ed;
+  box-shadow: 0 1px 12px rgb(29 29 31 / 2%);
+}
+.hall-page .hall-header > div:first-child { gap: 32px; min-width: 0; }
+.hall-page .hall-header nav { gap: 24px; }
+.hall-page .hall-header nav > :is(button, a) { white-space: nowrap; }
+.hall-page .hall-header > div:last-child { gap: 20px; flex-shrink: 0; }
+.hall-page .hall-header nav > .font-medium { color: #0066cc; }
+.hall-page :is(button, a, input, select):focus-visible {
+  outline: 3px solid #0071e3;
+  outline-offset: 3px;
+}
+.hall-page :is(button, a) { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.hall-page button { transition: background-color 160ms ease, color 160ms ease, box-shadow 160ms ease; }
+.hall-page button:active { filter: brightness(.96); }
+.hall-page .hall-course-main { padding-top: 32px; }
+.hall-page .hall-course-filters {
+  margin: 0 32px 28px;
+  padding: 30px;
+  border: 1px solid #e8e8ed;
+  border-radius: 22px;
+  background: white;
+  box-shadow: 0 2px 8px rgb(29 29 31 / 2%);
+}
+.hall-page .hall-heading { align-items: center; gap: 24px; margin-bottom: 28px; }
+.hall-page .hall-heading h1 { color: #1d1d1f; font-size: 28px; font-weight: 600; line-height: 1.25; letter-spacing: -.7px; }
+.hall-page .hall-heading p { color: #6e6e73; margin-top: 6px; line-height: 1.6; }
+.hall-page .hall-heading-icon { width: 48px; height: 48px; border-radius: 15px; background: #edf4fc; color: #0071e3; box-shadow: none; }
+.hall-page .hall-course-search,
+.hall-page .hall-lab-search {
+  height: 44px;
+  border: 1px solid #dedee5;
+  border-radius: 12px;
+  background: #fafafc;
+  box-shadow: none;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.hall-page .hall-course-search:focus-within,
+.hall-page .hall-lab-search:focus-within { border-color: #0071e3; box-shadow: 0 0 0 3px #0071e312; }
+.hall-page .hall-course-search input,
+.hall-page .hall-course-search select { height: 100%; background: transparent; }
+.hall-page .hall-lab-search input { min-width: 0; width: 0; border: 0; border-radius: 0; background: transparent; }
+.hall-page .hall-lab-search button { border-width: 0 0 0 1px; border-color: #e8e8ed; background: transparent; }
+.hall-page .hall-filter-row { align-items: flex-start; }
+.hall-page .hall-filter-row > :first-child { color: #6e6e73; font-weight: 500; }
+.hall-page .hall-filter-chip { border-radius: 9px; min-height: 36px; padding: 7px 13px; }
+.hall-page .hall-filter-chip.border-transparent { color: #626269; }
+.hall-page .hall-filter-chip.border-transparent:hover { color: #0066cc; background: #f5f5f7; }
+.hall-page .hall-filter-chip:is(.bg-blue-100, .bg-blue-50) { border-color: transparent; background: #edf4fc; color: #0066cc; font-weight: 500; }
+.hall-page .hall-course-toolbar { min-height: 48px; border-color: #dedee5; margin-bottom: 24px; }
+.hall-page .hall-sort-option { color: #6e6e73; }
+.hall-page .hall-sort-option.font-medium { color: #0066cc; }
+.hall-page .hall-sort-option > div { background: #0071e3; border-radius: 4px; }
+.hall-page .hall-card-grid { gap: 24px; align-items: stretch; }
+.hall-page .hall-course-card,
+.hall-page .hall-lab-card {
+  min-width: 0;
+  border: 1px solid #e8e8ed;
+  border-radius: 18px;
+  box-shadow: 0 2px 8px rgb(29 29 31 / 2%);
+  transition: box-shadow 200ms ease, border-color 200ms ease, transform 200ms ease;
+}
+.hall-page .hall-course-cover,
+.hall-page .hall-lab-cover { height: 154px; }
+.hall-page .hall-course-cover > h3 { font-size: 18px; font-weight: 600; line-height: 1.5; letter-spacing: -.3px; opacity: 1; box-shadow: none; }
+.hall-page .hall-card-body { padding: 20px 18px 18px; }
+.hall-page .hall-card-title { font-size: 15px; line-height: 1.6; font-weight: 600; color: #1d1d1f; margin-bottom: 10px; }
+.hall-page .hall-card-description { font-size: 12px; line-height: 1.8; color: #6e6e73; margin-bottom: 18px; }
+.hall-page .hall-card-body > .border-t { border-color: #ededf1; }
+.hall-page .hall-lab-filter-surface { background: transparent; border: 0; }
+.hall-page .hall-lab-filters {
+  width: calc(100% - 64px);
+  max-width: 1376px;
+  margin-top: 32px;
+  padding: 30px;
+  background: white;
+  border: 1px solid #e8e8ed;
+  border-radius: 22px;
+  box-shadow: 0 2px 8px rgb(29 29 31 / 2%);
+}
+.hall-page .hall-lab-results { padding: 28px 32px 40px; }
+.hall-page .hall-lab-sorting { min-height: 42px; padding-bottom: 12px; border-bottom: 1px solid #dedee5; }
+.hall-page .hall-lab-title { gap: 8px; }
+.hall-page .hall-lab-title > div { min-width: 0; color: #1d1d1f; font-size: 14px; font-weight: 600; }
+.hall-page .hall-lab-metrics { gap: 7px 12px; flex-wrap: wrap; margin-left: 0; margin-right: 0; line-height: 1.8; }
+.hall-page .hall-lab-metrics > div { margin-left: 0; white-space: nowrap; }
+.hall-page .hall-lab-bottom { gap: 8px; flex-wrap: wrap; }
+.hall-page .hall-lab-launch { padding: 7px 12px; border-radius: 8px; background: #0071e3; }
+.hall-page .hall-lab-launch:hover { background: #0077ed; }
+.hall-page .hall-lab-launch:active { transform: scale(.97); transition: transform 80ms ease; }
+@media (hover: hover) {
+  .hall-page .hall-course-card:hover,
+  .hall-page .hall-lab-card:hover { border-color: #d5d5df; box-shadow: 0 10px 26px rgb(29 29 31 / 7%); transform: translateY(-3px); }
+}
+@media (max-width: 1279px) {
+  .hall-page .hall-header { flex-wrap: wrap; gap: 16px; }
+  .hall-page .hall-header > div:first-child { flex-wrap: wrap; row-gap: 16px; flex: 1 1 100%; }
+  .hall-page .hall-header nav { display: flex; flex-wrap: wrap; gap: 12px 22px; }
+  .hall-page .hall-header > div:last-child { margin-left: auto; }
+}
+@media (max-width: 767px) {
+  .hall-page .hall-header { padding: 16px 20px; }
+  .hall-page .hall-header > div:first-child { gap: 16px; }
+  .hall-page .hall-header nav { width: 100%; font-size: 12px; }
+  .hall-page .hall-header > div:last-child { gap: 14px; }
+  .hall-page .hall-course-main { padding-top: 20px; }
+  .hall-page .hall-course-filters { margin: 0 20px 22px; padding: 22px 20px; border-radius: 18px; }
+  .hall-page .hall-heading { align-items: stretch; flex-direction: column; gap: 20px; margin-bottom: 24px; }
+  .hall-page .hall-heading h1 { font-size: 25px; }
+  .hall-page .hall-course-search,
+  .hall-page .hall-lab-search { width: 100%; }
+  .hall-page .hall-filter-row { flex-direction: column; gap: 10px; }
+  .hall-page .hall-filter-row > :first-child { width: auto; margin-top: 0; }
+  .hall-page .hall-filter-row > :last-child { width: 100%; }
+  .hall-page .hall-filter-chip { font-size: 13px; padding: 7px 11px; }
+  .hall-page .hall-course-results { padding: 0 20px; }
+  .hall-page .hall-course-toolbar { gap: 14px; flex-wrap: wrap; }
+  .hall-page .hall-card-grid { gap: 20px; }
+  .hall-page .hall-lab-filters { width: calc(100% - 40px); margin-top: 20px; padding: 22px 20px; border-radius: 18px; }
+  .hall-page .hall-lab-results { padding: 22px 20px 32px; }
+  .hall-page .hall-lab-sorting { gap: 20px; flex-wrap: wrap; }
+  .hall-page .hall-lab-sorting > button { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hall-page *, .hall-page *::before, .hall-page *::after { transition: none !important; animation: none !important; }
+  .hall-page .hall-course-card:hover,
+  .hall-page .hall-lab-card:hover,
+  .hall-page .hall-lab-launch:active { transform: none; }
+  .hall-page .group:hover img { transform: none; }
+}
+@media (prefers-reduced-transparency: reduce) {
+  .hall-page .hall-header { background: white; backdrop-filter: none; }
+}
+@media (prefers-contrast: more) {
+  .hall-page .hall-header { background: white; backdrop-filter: none; border-color: #777; }
+  .hall-page .hall-card-description,
+  .hall-page .hall-filter-row > :first-child { color: #48484e; }
+  .hall-page .hall-course-card,
+  .hall-page .hall-lab-card,
+  .hall-page .hall-course-filters,
+  .hall-page .hall-lab-filters { border-color: #777; }
+}

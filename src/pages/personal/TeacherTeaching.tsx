@@ -728,9 +728,9 @@ export default function TeacherTeaching() {
   };
 
   return (
-    <div className="flex-1 flex flex-col bg-[#f5f7fa] h-full overflow-hidden text-slate-800" onClick={() => setActiveMenuId(null)}>
+    <div className="personal-teaching flex-1 flex flex-col bg-[#f5f7fa] h-full overflow-hidden text-slate-800" onClick={() => setActiveMenuId(null)}>
       {/* 顶部白色容器：包含一级分类与二级状态Tab */}
-      <div className="bg-white border-b border-slate-200 shrink-0 px-6 pt-3 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
+      <div className="personal-teaching-tabs bg-white border-b border-slate-200 shrink-0 px-6 pt-3 shadow-[0_1px_2px_rgba(0,0,0,0.02)]">
         {/* 一级分类导航 */}
         <div className="flex items-center space-x-7 text-sm font-medium pb-2.5">
           {(['全部', '练习任务', '实训任务', '考试任务'] as const).map((cat) => (
@@ -790,7 +790,7 @@ export default function TeacherTeaching() {
       </div>
 
       {/* 操作工具栏：下发任务按钮 + 搜索框 */}
-      <div className="px-6 py-3.5 flex items-center justify-between shrink-0">
+      <div className="personal-teaching-toolbar px-6 py-3.5 flex items-center justify-between shrink-0">
         {/* 左侧下发任务按钮 */}
         <button
           onClick={handleOpenDispatchModal}
@@ -829,14 +829,14 @@ export default function TeacherTeaching() {
             <p className="text-xs text-slate-500">暂无符合条件的教学任务</p>
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="personal-teaching-grid grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
             {currentList.map((task) => (
               <div
                 key={task.id}
-                className="bg-white rounded-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all p-4.5 flex flex-col justify-between relative group"
+                className="personal-teaching-card bg-white rounded-md border border-slate-200/80 shadow-xs hover:shadow-md transition-all p-4.5 flex flex-col justify-between relative group"
               >
                 {/* 卡片头部：任务标题 + 审核状态 + 更多按钮 */}
-                <div className="flex items-start justify-between pb-3 border-b border-slate-100">
+                <div className="personal-teaching-card-heading flex items-start justify-between pb-3 border-b border-slate-100">
                   <div className="flex-1 pr-2">
                     <h3
                       className="text-xs font-semibold text-slate-800 line-clamp-1 hover:text-blue-600 cursor-pointer"
@@ -894,7 +894,7 @@ export default function TeacherTeaching() {
                 {/* 卡片主体：左侧下发信息，右侧操作与统计 */}
                 <div className="py-3 flex items-center justify-between">
                   {/* 左侧元信息 */}
-                  <div className="space-y-1.5 text-[11px] text-slate-500 flex-1 pr-3">
+                  <div className="personal-teaching-card-meta space-y-1.5 text-[11px] text-slate-500 flex-1 pr-3">
                     <div className="flex items-center text-slate-600">
                       <span className="text-slate-400 mr-1">下发时间:</span>
                       <span>{task.dispatchTime}</span>
@@ -950,7 +950,7 @@ export default function TeacherTeaching() {
       </div>
 
       {/* 底部经典分页器（1:1 复刻截图：共10条 9条/页 ‹ 1 2 › 前往 1 页） */}
-      <div className="px-6 py-2.5 bg-white border-t border-slate-200 shrink-0 flex items-center justify-end space-x-3 text-xs text-slate-600 select-none">
+      <div className="personal-pagination px-6 py-2.5 bg-white border-t border-slate-200 shrink-0 flex items-center justify-end space-x-3 text-xs text-slate-600 select-none">
         {/* 总条数 */}
         <span>共 {totalItems} 条</span>
 
@@ -1084,7 +1084,7 @@ export default function TeacherTeaching() {
       {/* 弹窗2：批改作业模态框 */}
       {gradingTask && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-2xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
+          <div className="personal-dialog-panel bg-white rounded-lg shadow-xl w-full max-w-2xl overflow-hidden border border-slate-100 flex flex-col max-h-[85vh] animate-in fade-in zoom-in-95 duration-150">
             {/* 弹窗头部 */}
             <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/60 shrink-0">
               <div>
@@ -1206,7 +1206,7 @@ export default function TeacherTeaching() {
       {/* 弹窗3：查看数谱（知识与技能雷达图谱） */}
       {atlasTask && (
         <div className="fixed inset-0 bg-black/40 backdrop-blur-2xs flex items-center justify-center z-50 p-4">
-          <div className="bg-white rounded-lg shadow-xl w-full max-w-xl overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
+          <div className="personal-dialog-panel bg-white rounded-lg shadow-xl w-full max-w-xl overflow-hidden border border-slate-100 animate-in fade-in zoom-in-95 duration-150">
             <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-blue-50/50 to-indigo-50/50 shrink-0">
               <div className="flex items-center space-x-2">
                 <Network className="w-4 h-4 text-blue-600" />

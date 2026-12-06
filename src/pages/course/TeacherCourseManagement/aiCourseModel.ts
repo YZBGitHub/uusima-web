@@ -33,6 +33,8 @@ export interface AiCourseTask {
 export interface AiCourseChapter {
   id: number;
   title: string;
+  remark?: string;
+  resourceFolderId?: string;
   tasks: AiCourseTask[];
 }
 

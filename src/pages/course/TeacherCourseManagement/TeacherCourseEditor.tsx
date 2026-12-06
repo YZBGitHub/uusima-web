@@ -23,6 +23,7 @@ import {
   Database,
   FileText,
   FolderPlus,
+  FolderOpen,
   Network,
   Share2,
   PieChart,
@@ -34,6 +35,10 @@ import {
 import TeacherStepEditorModal, { TeacherTask, TeacherChapter } from './TeacherStepEditorModal';
 import SkillGraphImportModals, { ImportType } from './SkillGraphImportModal';
 import TeacherAiAssistantSection from './TeacherAiAssistantSection';
+import CourseResourcesSection from '../CourseManagement/CourseResourcesSection';
+import CourseChapterEditorModal from '../CourseManagement/CourseChapterEditorModal';
+import ChapterResourceBinding, { useChapterResourceFolders } from '../CourseManagement/ChapterResourceBinding';
+import { teacherCourseResourceKey } from '../CourseManagement/courseResourceStorage';
 
 interface TeacherCourseEditorProps {
   course: {
@@ -72,6 +77,8 @@ const COURSE_TYPES = [
 
 export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, onAiEdit }: TeacherCourseEditorProps) {
   const [activeMenu, setActiveMenu] = useState('chapters');
+  const resourceCourseId = teacherCourseResourceKey(course.id);
+  const [editingChapter, setEditingChapter] = useState<TeacherChapter | null>(null);
   const [editingTask, setEditingTask] = useState<TeacherTask | null>(null);
   const [courseTitle, setCourseTitle] = useState(course.title || '自建特色课程');
   const [isEditingTitle, setIsEditingTitle] = useState(false);
@@ -96,6 +103,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, on
   const sidebarMenu = [
     { id: 'info', label: '基本信息', icon: Book },
     { id: 'chapters', label: '课程章节', icon: Layout },
+    { id: 'resources', label: '课程资源', icon: FolderOpen },
     { id: 'ai', label: 'AI技能助手', icon: Cpu },
     { id: 'graph', label: '技能图谱', icon: Target },
   ];
@@ -123,6 +131,8 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, on
       ]
     }
   ]);
+
+  const chapterResourceFolders = useChapterResourceFolders(resourceCourseId, activeMenu === 'chapters' && chapters.some(chapter => !!chapter.resourceFolderId));
 
   const getCourseSnapshot = (overrides: Record<string, unknown> = {}) => ({
     ...course,
@@ -765,16 +775,11 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, on
                       </div>
                       <div className="flex items-center space-x-2 opacity-0 group-hover:opacity-100 transition-opacity">
                         <button
-                          onClick={() => {
-                            const title = prompt('请输入修改后的章名称：', chapter.title);
-                            if (title && title.trim()) {
-                              updateChapters(chapters.map(c => c.id === chapter.id ? { ...c, title: title.trim() } : c));
-                              showToast('章名称已更新');
-                            }
-                          }}
+                          onClick={() => setEditingChapter(chapter)}
+                          aria-label={`编辑章节 ${chapter.title}`}
                           className="text-xs text-blue-600 hover:text-blue-700 cursor-pointer flex items-center"
                         >
-                          <Edit3 className="w-3 h-3 mr-0.5" /> 重命名
+                          <Edit3 className="w-3 h-3 mr-0.5" /> 编辑章节
                         </button>
                         <button
                           onClick={() => {
@@ -793,6 +798,7 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, on
                       </div>
                     </div>
 
+                    {(chapter.remark || chapter.resourceFolderId) && <div className="space-y-1 border-b border-slate-100 px-4 py-2 text-xs text-slate-500">{chapter.remark && <p className="break-all leading-6">章节备注：{chapter.remark}</p>}<ChapterResourceBinding folderId={chapter.resourceFolderId} resources={chapterResourceFolders} onOpenResources={() => setActiveMenu('resources')} /></div>}
                     {/* Tasks 任务步骤列表（无试学字样与标签） */}
                     <div className="divide-y divide-slate-100">
                       {chapter.tasks.map((task) => {
@@ -853,6 +859,8 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, on
               </div>
             </div>
           )}
+
+          {activeMenu === 'resources' && <CourseResourcesSection courseId={resourceCourseId} chapters={chapters} showToast={showToast} />}
 
           {/* 2. 基本信息 Tab */}
           {activeMenu === 'info' && (
@@ -1682,6 +1690,11 @@ export default function TeacherCourseEditor({ course, onBack, onUpdateCourse, on
           )}
         </div>
       </div>
+
+      {editingChapter && <CourseChapterEditorModal courseId={resourceCourseId} chapter={editingChapter} onClose={() => setEditingChapter(null)} onSave={fields => {
+        updateChapters(chapters.map(chapter => chapter.id === editingChapter.id ? { ...chapter, ...fields } : chapter));
+        showToast('章节信息已保存');
+      }} />}
 
       {/* 任务步骤独立编辑弹窗 */}
       {editingTask && (

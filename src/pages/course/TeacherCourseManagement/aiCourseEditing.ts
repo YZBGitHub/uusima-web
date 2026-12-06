@@ -30,6 +30,8 @@ export function toAiCoursePlan(course: EditableTeacherCourse): GeneratedCoursePl
     chapters: (course.chapters || []).map(chapter => ({
       id: chapter.id,
       title: chapter.title,
+      ...(chapter.remark === undefined ? {} : { remark: chapter.remark }),
+      ...(chapter.resourceFolderId === undefined ? {} : { resourceFolderId: chapter.resourceFolderId }),
       tasks: chapter.tasks.map(task => ({
         id: task.id,
         title: task.title,

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import AppHeader from '../../components/AppHeader';
+import './halls.css';
 import { 
   Bot, 
   ChevronDown, 
@@ -172,9 +173,10 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
   ];
 
   return (
-    <div className="min-h-screen bg-[#f5f7f9] flex flex-col font-sans">
+    <div className="hall-page hall-lab-page min-h-screen bg-[#f5f7f9] flex flex-col font-sans">
       {/* Header */}
       <AppHeader
+        className="hall-header"
         activeTab="lab-hall"
         onNavigate={onNavigate}
       />
@@ -182,13 +184,13 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
       {/* Main Content */}
       <div className="flex-1 w-full flex flex-col">
         {/* Top Banner and Filters Section */}
-        <div className="bg-gradient-to-b from-[#e8f0fe] to-white border-b border-slate-200">
-          <div className="max-w-[1440px] mx-auto px-6 py-6 w-full">
+        <div className="hall-lab-filter-surface bg-gradient-to-b from-[#e8f0fe] to-white border-b border-slate-200">
+          <div className="hall-lab-filters max-w-[1440px] mx-auto px-6 py-6 w-full">
             
             {/* Header & Search row */}
-            <div className="flex items-start justify-between mb-8">
+            <div className="hall-heading flex items-start justify-between mb-8">
               <div className="flex items-center space-x-4">
-                <div className="w-12 h-12 bg-blue-500 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
+                <div className="hall-heading-icon w-12 h-12 bg-blue-500 rounded-xl flex items-center justify-center shadow-lg shadow-blue-500/20 text-white">
                    <MonitorPlay className="w-7 h-7" />
                 </div>
                 <div>
@@ -197,7 +199,7 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
                 </div>
               </div>
               
-              <div className="w-80 flex">
+              <div className="hall-lab-search w-80 flex">
                 <input 
                   type="text" 
                   placeholder="请输入关键字进行搜索" 
@@ -211,14 +213,14 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
 
             {/* Filters */}
             <div className={`space-y-4 text-sm transition-all duration-300 overflow-hidden ${isFilterExpanded ? 'max-h-96 opacity-100' : 'max-h-0 opacity-0'}`}>
-              <div className="flex items-start">
+              <div className="hall-filter-row flex items-start">
                 <span className="text-slate-600 font-medium w-16 pt-1.5 shrink-0">分类：</span>
                 <div className="flex flex-wrap gap-2 flex-1">
                   {navItems.map(item => (
                     <button
                       key={item.id}
                       onClick={() => setActiveCategory(item.id)}
-                      className={`px-4 py-1.5 rounded-md transition-colors ${
+                      className={`hall-filter-chip px-4 py-1.5 rounded-md transition-colors ${
                         activeCategory === item.id 
                           ? 'bg-blue-50 text-blue-600 border border-blue-200' 
                           : 'text-slate-600 hover:text-blue-600 border border-transparent'
@@ -230,14 +232,14 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
                 </div>
               </div>
 
-              <div className="flex items-start">
+              <div className="hall-filter-row flex items-start">
                 <span className="text-slate-600 font-medium w-16 pt-1.5 shrink-0">专业：</span>
                 <div className="flex flex-wrap gap-2 flex-1">
                   {majorItems.map(item => (
                     <button
                       key={item.id}
                       onClick={() => setActiveMajor(item.id)}
-                      className={`px-4 py-1.5 rounded-md transition-colors ${
+                      className={`hall-filter-chip px-4 py-1.5 rounded-md transition-colors ${
                         activeMajor === item.id 
                           ? 'bg-blue-50 text-blue-600 border border-blue-200' 
                           : 'text-slate-600 hover:text-blue-600 border border-transparent'
@@ -249,14 +251,14 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
                 </div>
               </div>
 
-              <div className="flex items-start">
+              <div className="hall-filter-row flex items-start">
                 <span className="text-slate-600 font-medium w-16 pt-1.5 shrink-0">子类：</span>
                 <div className="flex flex-wrap gap-2 flex-1">
                   {subCategoryItems.map(item => (
                     <button
                       key={item.id}
                       onClick={() => setActiveSubCategory(item.id)}
-                      className={`px-4 py-1.5 rounded-md transition-colors ${
+                      className={`hall-filter-chip px-4 py-1.5 rounded-md transition-colors ${
                         activeSubCategory === item.id 
                           ? 'bg-blue-50 text-blue-600 border border-blue-200' 
                           : 'text-slate-600 hover:text-blue-600 border border-transparent'
@@ -284,14 +286,14 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
         </div>
 
         {/* Content Area */}
-        <div className="max-w-[1440px] mx-auto px-6 py-6 w-full flex-1">
+        <div className="hall-lab-results max-w-[1440px] mx-auto px-6 py-6 w-full flex-1">
           {/* Sorting */}
-          <div className="flex items-center space-x-6 mb-6">
+          <div className="hall-lab-sorting flex items-center space-x-6 mb-6">
             {sortItems.map(item => (
               <button
                 key={item.id}
                 onClick={() => setActiveSort(item.id)}
-                className={`text-sm transition-colors ${
+                className={`hall-sort-option text-sm transition-colors ${
                   activeSort === item.id ? 'text-blue-600 font-medium' : 'text-slate-500 hover:text-slate-800'
                 }`}
               >
@@ -301,15 +303,15 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
           </div>
 
           {/* Grid */}
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
+          <div className="hall-card-grid grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5">
             {labs.map(lab => (
-              <div key={lab.id} className="bg-white rounded-lg border border-slate-200 overflow-hidden hover:shadow-lg transition-all duration-300 group flex flex-col">
-                <div className="relative h-36 bg-slate-100 overflow-hidden">
+              <div key={lab.id} className="hall-lab-card bg-white rounded-lg border border-slate-200 overflow-hidden hover:shadow-lg transition-all duration-300 group flex flex-col">
+                <div className="hall-lab-cover relative h-36 bg-slate-100 overflow-hidden">
                   <img src={lab.image} alt={lab.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500" />
                 </div>
                 
-                <div className="p-4 flex-1 flex flex-col">
-                  <div className="flex justify-between items-start mb-2 space-x-2">
+                <div className="hall-card-body p-4 flex-1 flex flex-col">
+                  <div className="hall-lab-title flex justify-between items-start mb-2 space-x-2">
                     <div className="flex items-center space-x-2 font-medium text-slate-800 truncate">
                       <div className="w-5 h-5 rounded flex items-center justify-center shrink-0">
                         {/* placeholder icon matching the ones in the image - blue tint */}
@@ -324,11 +326,11 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
                     </span>
                   </div>
 
-                  <p className="text-xs text-slate-500 mb-4 line-clamp-1">
+                  <p className="hall-card-description text-xs text-slate-500 mb-4 line-clamp-1">
                     实验简介：{lab.description}
                   </p>
 
-                  <div className="flex items-center space-x-3 text-xs text-slate-500 mt-auto mb-3">
+                  <div className="hall-lab-metrics flex items-center space-x-3 text-xs text-slate-500 mt-auto mb-3">
                     <div className="flex items-center">
                       <BarChart2 className="w-3.5 h-3.5 mr-1 text-slate-400" />
                       {lab.courses} 门
@@ -343,7 +345,7 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
                     </div>
                   </div>
                   
-                  <div className="pt-3 border-t border-slate-100 flex items-center justify-between">
+                  <div className="hall-lab-bottom pt-3 border-t border-slate-100 flex items-center justify-between">
                     <div className="flex items-center">
                       <Flame className="w-3.5 h-3.5 text-orange-500 mr-1" />
                       <span className="text-xs text-slate-600 mr-2">热门课程：</span>
@@ -353,7 +355,7 @@ export default function LabHall({ onNavigate }: { onNavigate?: (view: string) =>
                         <div className="w-5 h-5 bg-blue-300 rounded-sm border border-white"></div>
                       </div>
                     </div>
-                    <button className="px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium rounded transition-colors">
+                    <button className="hall-lab-launch px-3 py-1 bg-blue-500 hover:bg-blue-600 text-white text-xs font-medium rounded transition-colors">
                       立即体验
                     </button>
                   </div>

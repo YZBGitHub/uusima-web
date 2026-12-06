@@ -88,6 +88,8 @@ export interface UploadedStepDocument {
 export interface TeacherChapter {
   id: number;
   title: string;
+  remark?: string;
+  resourceFolderId?: string;
   tasks: TeacherTask[];
 }
 
