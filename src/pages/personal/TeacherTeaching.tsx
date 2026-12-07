@@ -29,9 +29,12 @@ import {
   FolderTree,
   Sparkles
 } from 'lucide-react';
-import TeacherTaskDispatchModal from './TeacherTaskDispatchModal';
+import TeacherTaskDispatchModal, { generateChapterProjects } from './TeacherTaskDispatchModal';
+import TeacherTaskConfigModal from './TeacherTaskConfigModal';
+import { DEFAULT_CLASS_OPTIONS, getClassStudents, getDispatchedStudentIds, updateTaskConfiguration } from './teacherTaskConfiguration';
+import type { EditableTeachingTask, TaskConfigurationUpdate } from './teacherTaskConfiguration';
 
-export interface TaskItem {
+export interface TaskItem extends EditableTeachingTask {
   id: string;
   name: string;
   type: '练习任务' | '实训任务' | '考试任务';
@@ -43,10 +46,11 @@ export interface TaskItem {
   submittedCount: number;
   totalCount: number;
   allowStudentViewScore?: boolean;
+  courseTitle: string;
 }
 
 // 模拟截图中的真实数据（10 条记录）
-const INITIAL_TASKS: TaskItem[] = [
+const INITIAL_TASKS: Omit<TaskItem, 'targetClass' | 'studentIds' | 'chapterProjects' | 'courseTitle'>[] = [
   {
     id: '1',
     name: 'AI学伴-功能演示 1789454686416',
@@ -426,7 +430,13 @@ export default function TeacherTeaching() {
   const [jumpPage, setJumpPage] = useState('1');
 
   // 任务数据
-  const [tasks, setTasks] = useState<TaskItem[]>(INITIAL_TASKS);
+  const [tasks, setTasks] = useState<TaskItem[]>(() => INITIAL_TASKS.map(task => ({
+    ...task,
+    courseTitle: task.name,
+    targetClass: DEFAULT_CLASS_OPTIONS[0],
+    studentIds: getClassStudents(DEFAULT_CLASS_OPTIONS[0]).slice(0, task.totalCount).map(student => student.id),
+    chapterProjects: generateChapterProjects(task.name)
+  })));
 
   // 活跃操作卡片下拉菜单
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
@@ -435,6 +445,8 @@ export default function TeacherTeaching() {
   const [isDispatchModalOpen, setIsDispatchModalOpen] = useState(false);
   const [gradingTask, setGradingTask] = useState<TaskItem | null>(null);
   const [atlasTask, setAtlasTask] = useState<TaskItem | null>(null);
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
+  const editingTask = tasks.find(task => task.id === editingTaskId);
 
   // 下发任务完整表单状态（1:1严格还原截图，大部分项预置丰富合理的默认值）
   const [envType, setEnvType] = useState<'cloud'>('cloud');
@@ -454,7 +466,6 @@ export default function TeacherTeaching() {
   // 批改作业模拟名单
   const mockSubmissions = useMemo(() => {
     if (!gradingTask) return [];
-    const count = gradingTask.totalCount;
     const submitted = gradingTask.submittedCount;
     const students = [
       { name: '张子轩', id: '20220101', score: 92, submitted: true, submitTime: '2026-09-16 10:20:15', status: '已批改' },
@@ -464,11 +475,21 @@ export default function TeacherTeaching() {
       { name: '杨浩然', id: '20220105', score: null, submitted: false, submitTime: '-', status: '未提交' },
       { name: '赵若涵', id: '20220106', score: 95, submitted: true, submitTime: '2026-09-15 15:30:22', status: '已批改' }
     ];
-    return students.slice(0, count).map((stu, index) => ({
-      ...stu,
-      submitted: index < submitted,
-      status: index < submitted ? (stu.score !== null ? '已批改' : '待批改') : '未提交'
-    }));
+    const classStudents = new Map(getClassStudents(gradingTask.targetClass).map(student => [student.id, student]));
+    return gradingTask.studentIds.flatMap((studentId, index) => {
+      const student = classStudents.get(studentId);
+      if (!student) return [];
+      const submission = students[index];
+      const score = index < submitted ? submission?.score ?? null : null;
+      return [{
+        name: student.name,
+        id: student.studentNo,
+        score,
+        submitTime: index < submitted ? submission?.submitTime ?? '-' : '-',
+        submitted: index < submitted,
+        status: index < submitted ? (score !== null ? '已批改' : '待批改') : '未提交'
+      }];
+    });
   }, [gradingTask]);
 
   // 状态计数
@@ -656,12 +677,14 @@ export default function TeacherTeaching() {
         ? '硬件开发平台'
         : 'AI学伴产品',
       duration: parseInt(taskDuration, 10) || 1000,
+      timeType,
+      deadline: timeType === 'deadline' ? taskDeadline : undefined,
       submittedCount: 0,
-      totalCount: selectedStudentGroup.includes('28人')
-        ? 28
-        : selectedStudentGroup.includes('32人')
-        ? 32
-        : 30
+      courseTitle: selectedCourseResource,
+      targetClass: selectedClass,
+      studentIds: getDispatchedStudentIds(selectedClass, selectedStudentGroup),
+      chapterProjects,
+      totalCount: getDispatchedStudentIds(selectedClass, selectedStudentGroup).length
     };
 
     setTasks([newTask, ...tasks]);
@@ -679,6 +702,22 @@ export default function TeacherTeaching() {
   const handleDeleteTask = (id: string) => {
     setTasks(prev => prev.filter(t => t.id !== id));
     setActiveMenuId(null);
+  };
+
+  const handleSaveTaskConfiguration = (taskId: string, update: TaskConfigurationUpdate) => {
+    const task = tasks.find(item => item.id === taskId);
+    if (!task || task.status !== '进行中') {
+      setEditingTaskId(null);
+      setToastMessage('仅进行中的任务可以修改配置');
+      setTimeout(() => setToastMessage(''), 3500);
+      return;
+    }
+    const updatedTask = updateTaskConfiguration(task, update);
+    const addedCount = updatedTask.studentIds.length - task.studentIds.length;
+    setTasks(previous => previous.map(item => item.id === taskId ? updateTaskConfiguration(item, update) : item));
+    setEditingTaskId(null);
+    setToastMessage(`任务配置已保存${addedCount > 0 ? `，已追加 ${addedCount} 名学生` : ''}`);
+    setTimeout(() => setToastMessage(''), 3500);
   };
 
   // 渲染环形进度条组件（完全还原截图中的圆形设计）
@@ -864,15 +903,17 @@ export default function TeacherTeaching() {
                       {/* 菜单弹层 */}
                       {activeMenuId === task.id && (
                         <div className="absolute right-0 top-6 w-28 bg-white border border-slate-200 rounded-md shadow-lg py-1 z-30 text-xs text-slate-600 animate-in fade-in zoom-in-95 duration-100">
-                          <button
-                            onClick={() => {
-                              setIsDispatchModalOpen(true);
-                              setActiveMenuId(null);
-                            }}
-                            className="w-full text-left px-3 py-1.5 hover:bg-blue-50 hover:text-blue-600"
-                          >
-                            编辑任务
-                          </button>
+                          {task.status === '进行中' && (
+                            <button
+                              onClick={() => {
+                                setEditingTaskId(task.id);
+                                setActiveMenuId(null);
+                              }}
+                              className="w-full text-left px-3 py-1.5 hover:bg-blue-50 hover:text-blue-600"
+                            >
+                              编辑任务
+                            </button>
+                          )}
                           <button
                             onClick={() => handleArchiveTask(task.id)}
                             className="w-full text-left px-3 py-1.5 hover:bg-blue-50 hover:text-blue-600"
@@ -902,6 +943,10 @@ export default function TeacherTeaching() {
                     <div className="flex items-center text-slate-600">
                       <span className="text-slate-400 mr-1">任务类型:</span>
                       <span>{task.type}</span>
+                    </div>
+                    <div className="flex items-center text-slate-600">
+                      <span className="text-slate-400 mr-1">班级:</span>
+                      <span>{task.targetClass}</span>
                     </div>
                     <div className="flex items-center text-slate-600">
                       <span className="text-slate-400 mr-1">归属产品:</span>
@@ -1050,7 +1095,7 @@ export default function TeacherTeaching() {
         onClose={() => setIsDispatchModalOpen(false)}
         initialCourseTitle={selectedCourseResource}
         availableCourseTitles={COURSE_SELECT_OPTIONS}
-        onDispatchSuccess={({ taskName, targetClass, chaptersCount, courseTitle, taskType, duration, studentGroup, allowStudentViewScore }) => {
+        onDispatchSuccess={({ taskName, targetClass, chaptersCount, courseTitle, taskType, duration, timeType, deadline, allowStudentViewScore, studentIds, chapterProjects }) => {
           const newTask: TaskItem = {
             id: Date.now().toString(),
             name: taskName,
@@ -1066,20 +1111,30 @@ export default function TeacherTeaching() {
               ? '硬件开发平台'
               : 'AI学伴产品',
             duration: duration || 1000,
+            timeType,
+            deadline,
             submittedCount: 0,
             allowStudentViewScore,
-            totalCount: studentGroup.includes('28人')
-              ? 28
-              : studentGroup.includes('32人')
-              ? 32
-              : 30
+            courseTitle,
+            targetClass,
+            studentIds,
+            chapterProjects,
+            totalCount: studentIds.length
           };
 
-          setTasks([newTask, ...tasks]);
+          setTasks(previous => [newTask, ...previous]);
           setToastMessage(`任务《${taskName}》创建并下发成功！已授权 ${chaptersCount} 节教学小节。`);
           setTimeout(() => setToastMessage(''), 3500);
         }}
       />
+
+      {editingTask && (
+        <TeacherTaskConfigModal
+          task={editingTask}
+          onClose={() => setEditingTaskId(null)}
+          onSave={handleSaveTaskConfiguration}
+        />
+      )}
 
       {/* 弹窗2：批改作业模态框 */}
       {gradingTask && (

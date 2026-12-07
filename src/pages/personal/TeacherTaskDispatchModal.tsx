@@ -8,35 +8,15 @@ import {
   BookOpen,
   SlidersHorizontal,
   FolderTree,
-  Sparkles
+  Sparkles,
+  Save
 } from 'lucide-react';
+import { DEFAULT_CLASS_OPTIONS, chapterAgentKey, getDispatchedStudentIds } from './teacherTaskConfiguration';
+import type { ChapterProjectNode, EditableTeachingTask, TaskConfigurationUpdate } from './teacherTaskConfiguration';
+import TeacherTaskStudentPicker from './TeacherTaskStudentPicker';
 
-// 教学小节步骤定义（支持细粒度智能体控制）
-export interface ChapterTaskStep {
-  id: string;
-  code: string;
-  name: string;
-  type: 'experiment' | 'theory';
-  agentEnabled: boolean;
-  selected: boolean;
-}
-
-// 教学章节一级项目节点
-export interface ChapterProjectNode {
-  id: string;
-  title: string;
-  collapsed: boolean;
-  tasks: ChapterTaskStep[];
-}
-
-export const DEFAULT_CLASS_OPTIONS = [
-  '人工智能2101班',
-  '人工智能2102班',
-  '大数据应用2101班',
-  '软件工程2103班',
-  '物联网工程2201班',
-  '计算机2101班'
-];
+export { DEFAULT_CLASS_OPTIONS } from './teacherTaskConfiguration';
+export type { ChapterTaskStep, ChapterProjectNode } from './teacherTaskConfiguration';
 
 export const DEFAULT_STUDENT_SELECT_OPTIONS = [
   '全选（当前班级全部学生 30人）',
@@ -216,6 +196,8 @@ export interface TaskDispatchModalProps {
   initialCourseTitle?: string;
   // 外部提供的课程列表
   availableCourseTitles?: string[];
+  editingTask?: EditableTeachingTask;
+  onSaveConfiguration?: (taskId: string, update: TaskConfigurationUpdate) => void;
   // 下发成功回调
   onDispatchSuccess?: (taskData: {
     taskName: string;
@@ -225,7 +207,11 @@ export interface TaskDispatchModalProps {
     chaptersCount: number;
     taskType: '实训任务' | '练习任务' | '考试任务';
     duration: number;
+    timeType: 'duration' | 'deadline';
+    deadline?: string;
     allowStudentViewScore: boolean;
+    studentIds: string[];
+    chapterProjects: ChapterProjectNode[];
   }) => void;
 }
 
@@ -234,37 +220,55 @@ export default function TeacherTaskDispatchModal({
   onClose,
   initialCourseTitle,
   availableCourseTitles,
-  onDispatchSuccess
+  onDispatchSuccess,
+  editingTask,
+  onSaveConfiguration
 }: TaskDispatchModalProps) {
+  const isEditing = Boolean(editingTask);
+  const activeCourseTitle = editingTask?.courseTitle || initialCourseTitle;
   // 合并全部可选课程（确保 initialCourseTitle 在可选项中）
   const courseOptions = useMemo(() => {
     const list = [...(availableCourseTitles || []), ...BASE_COURSE_SELECT_OPTIONS];
-    if (initialCourseTitle && !list.includes(initialCourseTitle)) {
-      list.unshift(initialCourseTitle);
+    if (activeCourseTitle && !list.includes(activeCourseTitle)) {
+      list.unshift(activeCourseTitle);
     }
     // 去重
     return Array.from(new Set(list));
-  }, [availableCourseTitles, initialCourseTitle]);
+  }, [availableCourseTitles, activeCourseTitle]);
 
   // 表单状态
-  const [selectedClass, setSelectedClass] = useState(DEFAULT_CLASS_OPTIONS[0]);
+  const [selectedClass, setSelectedClass] = useState(editingTask?.targetClass || DEFAULT_CLASS_OPTIONS[0]);
   const [selectedStudentGroup, setSelectedStudentGroup] = useState(DEFAULT_STUDENT_SELECT_OPTIONS[0]);
   const [selectedCourseResource, setSelectedCourseResource] = useState<string>(
-    initialCourseTitle || courseOptions[0] || 'AI学伴-功能演示（AI学伴产品）'
+    activeCourseTitle || courseOptions[0] || 'AI学伴-功能演示（AI学伴产品）'
   );
-  const [timeType, setTimeType] = useState<'duration' | 'deadline'>('duration');
-  const [taskDuration, setTaskDuration] = useState('1000');
-  const [taskDeadline, setTaskDeadline] = useState('2026-10-31 23:59');
-  const [dispatchTaskName, setDispatchTaskName] = useState('');
-  const [dispatchTaskType, setDispatchTaskType] = useState<'实训任务' | '练习任务' | '考试任务'>('实训任务');
-  const [allowStudentViewScore, setAllowStudentViewScore] = useState(false);
+  const [timeType, setTimeType] = useState<'duration' | 'deadline'>(editingTask?.timeType || 'duration');
+  const [taskDuration, setTaskDuration] = useState(String(editingTask?.duration ?? 1000));
+  const [taskDeadline, setTaskDeadline] = useState(editingTask?.deadline || '2026-10-31T23:59');
+  const [dispatchTaskName, setDispatchTaskName] = useState(editingTask?.name || '');
+  const [dispatchTaskType, setDispatchTaskType] = useState<'实训任务' | '练习任务' | '考试任务'>(editingTask?.type || '实训任务');
+  const [allowStudentViewScore, setAllowStudentViewScore] = useState(editingTask?.allowStudentViewScore ?? false);
+  const [additionalStudentIds, setAdditionalStudentIds] = useState<string[]>([]);
 
   // 教学章节树形状态
-  const [chapterProjects, setChapterProjects] = useState<ChapterProjectNode[]>([]);
+  const [chapterProjects, setChapterProjects] = useState<ChapterProjectNode[]>(editingTask?.chapterProjects || []);
 
   // 当弹窗打开或 initialCourseTitle 改变时，重新初始化数据
   useEffect(() => {
     if (isOpen) {
+      setAdditionalStudentIds([]);
+      if (editingTask) {
+        setSelectedCourseResource(editingTask.courseTitle);
+        setSelectedClass(editingTask.targetClass);
+        setDispatchTaskName(editingTask.name);
+        setDispatchTaskType(editingTask.type);
+        setTimeType(editingTask.timeType || 'duration');
+        setTaskDuration(String(editingTask.duration));
+        setTaskDeadline(editingTask.deadline || '');
+        setAllowStudentViewScore(editingTask.allowStudentViewScore ?? false);
+        setChapterProjects(editingTask.chapterProjects);
+        return;
+      }
       const activeCourse = initialCourseTitle || courseOptions[0] || 'AI学伴-功能演示（AI学伴产品）';
       setSelectedCourseResource(activeCourse);
       
@@ -282,7 +286,7 @@ export default function TeacherTaskDispatchModal({
       // 初始化章节树
       setChapterProjects(generateChapterProjects(activeCourse));
     }
-  }, [isOpen, initialCourseTitle, courseOptions]);
+  }, [isOpen, initialCourseTitle, courseOptions, editingTask]);
 
   // 章节树统计
   const totalChaptersCount = useMemo(() => {
@@ -298,6 +302,7 @@ export default function TeacherTaskDispatchModal({
 
   // 切换课程资源
   const handleSelectCourse = (courseName: string) => {
+    if (isEditing) return;
     setSelectedCourseResource(courseName);
     const cleanName = courseName.split('（')[0].split('(')[0].trim();
     const dateStr = new Date().toISOString().slice(0, 10).replace(/-/g, '');
@@ -316,6 +321,7 @@ export default function TeacherTaskDispatchModal({
           ...proj,
           tasks: proj.tasks.map(task => {
             if (task.id !== taskId) return task;
+            if (isEditing && !task.selected) return task;
             return { ...task, agentEnabled: !task.agentEnabled };
           })
         };
@@ -325,6 +331,7 @@ export default function TeacherTaskDispatchModal({
 
   // 树操作：勾选/取消小节任务
   const handleToggleTaskSelect = (projectId: string, taskId: string) => {
+    if (isEditing) return;
     setChapterProjects(prev =>
       prev.map(proj => {
         if (proj.id !== projectId) return proj;
@@ -341,6 +348,7 @@ export default function TeacherTaskDispatchModal({
 
   // 树操作：项目级全选/反选
   const handleToggleProjectSelect = (projectId: string) => {
+    if (isEditing) return;
     setChapterProjects(prev =>
       prev.map(proj => {
         if (proj.id !== projectId) return proj;
@@ -362,6 +370,7 @@ export default function TeacherTaskDispatchModal({
 
   // 树操作：全部全选 / 取消全选
   const handleToggleSelectAllChapters = () => {
+    if (isEditing) return;
     const nextSelect = !isAllChaptersSelected;
     setChapterProjects(prev =>
       prev.map(proj => ({
@@ -385,6 +394,17 @@ export default function TeacherTaskDispatchModal({
   // 提交下发
   const handleSubmitDispatch = (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (editingTask) {
+      if (editingTask.status !== '进行中') return;
+      onSaveConfiguration?.(editingTask.id, {
+        allowStudentViewScore,
+        additionalStudentIds,
+        chapterAgents: Object.fromEntries(chapterProjects.flatMap(project => project.tasks
+          .filter(step => step.selected && step.type === 'experiment')
+          .map(step => [chapterAgentKey(project.id, step.id), step.agentEnabled])))
+      });
+      return;
+    }
     if (!dispatchTaskName.trim()) {
       alert('请输入任务名称');
       return;
@@ -403,25 +423,29 @@ export default function TeacherTaskDispatchModal({
         chaptersCount: selectedChaptersCount,
         taskType: dispatchTaskType,
         duration: parseInt(taskDuration, 10) || 1000,
-        allowStudentViewScore
+        timeType,
+        deadline: timeType === 'deadline' ? taskDeadline : undefined,
+        allowStudentViewScore,
+        studentIds: getDispatchedStudentIds(selectedClass, selectedStudentGroup),
+        chapterProjects: chapterProjects.map(project => ({ ...project, tasks: project.tasks.map(step => ({ ...step })) }))
       });
     }
 
     onClose();
   };
 
-  if (!isOpen) return null;
+  if (!isOpen || (editingTask && editingTask.status !== '进行中')) return null;
 
   return (
     <div className="fixed inset-0 bg-black/45 backdrop-blur-2xs flex items-center justify-center z-[200] p-4 sm:p-6 overflow-y-auto">
-      <div className="personal-dialog-panel personal-dispatch-dialog bg-white rounded-2xl shadow-2xl w-full max-w-6xl overflow-hidden border border-slate-200/80 flex flex-col my-auto max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
+      <div role="dialog" aria-modal="true" aria-labelledby="task-dispatch-title" data-mode={isEditing ? 'edit' : 'create'} className="personal-dialog-panel personal-dispatch-dialog bg-white rounded-2xl shadow-2xl w-full max-w-6xl overflow-hidden border border-slate-200/80 flex flex-col my-auto max-h-[92vh] animate-in fade-in zoom-in-95 duration-150">
         {/* 弹窗顶部标头 */}
         <div className="personal-dialog-heading px-8 pt-5 pb-4 border-b border-slate-100 flex items-start justify-between bg-white shrink-0">
           <div className="flex items-start space-x-3">
             <span className="w-1.5 h-6 bg-blue-600 rounded-full inline-block mt-0.5" />
             <div>
-              <h3 className="font-bold text-base text-slate-900 tracking-tight">下发教学任务</h3>
-              <p className="text-xs text-slate-400 mt-0.5">面向指定班级一键配置教学实验与任务，支持章节粒度精细化智能体授权</p>
+              <h3 id="task-dispatch-title" className="font-bold text-base text-slate-900 tracking-tight">{isEditing ? '编辑教学任务' : '下发教学任务'}</h3>
+              <p className="text-xs text-slate-400 mt-0.5">{isEditing ? '任务进行中，可调整评分查看权限、章节智能体开关，并追加本班学生；其余配置只读。' : '面向指定班级一键配置教学实验与任务，支持章节粒度精细化智能体授权'}</p>
             </div>
           </div>
           <button
@@ -451,7 +475,7 @@ export default function TeacherTaskDispatchModal({
               <label className="block text-xs font-medium text-slate-700 mb-1.5">
                 <span className="text-red-500 mr-1">*</span>实验环境:
               </label>
-              <div className="inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-lg border-2 border-blue-500 bg-blue-50/60 text-blue-600 text-xs font-medium cursor-pointer shadow-2xs">
+              <div role="radio" aria-label="云实验环境" aria-checked="true" aria-disabled={isEditing} className={`inline-flex items-center space-x-2 px-3.5 py-1.5 rounded-lg border-2 text-xs font-medium shadow-2xs ${isEditing ? 'border-slate-200 bg-slate-50 text-slate-500 cursor-default' : 'border-blue-500 bg-blue-50/60 text-blue-600 cursor-pointer'}`}>
                 <div className="w-3.5 h-3.5 rounded-full border-2 border-blue-600 flex items-center justify-center">
                   <div className="w-1.5 h-1.5 rounded-full bg-blue-600" />
                 </div>
@@ -467,9 +491,11 @@ export default function TeacherTaskDispatchModal({
                 </label>
                 <div className="relative">
                   <select
+                    aria-label="班级"
                     value={selectedClass}
+                    disabled={isEditing}
                     onChange={(e) => setSelectedClass(e.target.value)}
-                    className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer shadow-2xs"
+                    className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-default"
                   >
                     {DEFAULT_CLASS_OPTIONS.map((cls) => (
                       <option key={cls} value={cls}>{cls}</option>
@@ -483,18 +509,28 @@ export default function TeacherTaskDispatchModal({
                 <label className="block text-xs font-medium text-slate-700 mb-1.5">
                   <span className="text-red-500 mr-1">*</span>学生:
                 </label>
-                <div className="relative">
-                  <select
-                    value={selectedStudentGroup}
-                    onChange={(e) => setSelectedStudentGroup(e.target.value)}
-                    className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer truncate shadow-2xs"
-                  >
-                    {DEFAULT_STUDENT_SELECT_OPTIONS.map((stu) => (
-                      <option key={stu} value={stu}>{stu}</option>
-                    ))}
-                  </select>
-                  <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
-                </div>
+                {editingTask ? (
+                  <TeacherTaskStudentPicker
+                    className={editingTask.targetClass}
+                    enrolledStudentIds={editingTask.studentIds}
+                    additionalStudentIds={additionalStudentIds}
+                    onChange={setAdditionalStudentIds}
+                  />
+                ) : (
+                  <div className="relative">
+                    <select
+                      aria-label="学生"
+                      value={selectedStudentGroup}
+                      onChange={(e) => setSelectedStudentGroup(e.target.value)}
+                      className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer truncate shadow-2xs"
+                    >
+                      {DEFAULT_STUDENT_SELECT_OPTIONS.map((stu) => (
+                        <option key={stu} value={stu}>{stu}</option>
+                      ))}
+                    </select>
+                    <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                  </div>
+                )}
               </div>
             </div>
 
@@ -505,9 +541,11 @@ export default function TeacherTaskDispatchModal({
               </label>
               <div className="relative">
                 <select
+                  aria-label="课程"
                   value={selectedCourseResource}
+                  disabled={isEditing}
                   onChange={(e) => handleSelectCourse(e.target.value)}
-                  className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer shadow-2xs truncate"
+                  className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer shadow-2xs truncate disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-default"
                 >
                   {courseOptions.map((c) => (
                     <option key={c} value={c}>{c}</option>
@@ -525,6 +563,7 @@ export default function TeacherTaskDispatchModal({
                   <input
                     type="radio"
                     name="modalTimeType"
+                    disabled={isEditing}
                     checked={timeType === 'duration'}
                     onChange={() => setTimeType('duration')}
                     className="w-4 h-4 text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
@@ -535,6 +574,7 @@ export default function TeacherTaskDispatchModal({
                   <input
                     type="radio"
                     name="modalTimeType"
+                    disabled={isEditing}
                     checked={timeType === 'deadline'}
                     onChange={() => setTimeType('deadline')}
                     className="w-4 h-4 text-blue-600 focus:ring-blue-500 border-slate-300 cursor-pointer"
@@ -561,10 +601,12 @@ export default function TeacherTaskDispatchModal({
                 <div className="relative">
                   <input
                     type="number"
+                    aria-label="任务时长"
+                    readOnly={isEditing}
                     min="1"
                     value={taskDuration}
                     onChange={(e) => setTaskDuration(e.target.value)}
-                    className="w-full h-9 pl-3 pr-12 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs font-medium"
+                    className="w-full h-9 pl-3 pr-12 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs font-medium read-only:bg-slate-50 read-only:text-slate-500"
                   />
                   <span className="absolute right-3 top-1/2 -translate-y-1/2 text-xs text-slate-400 pointer-events-none">
                     分钟
@@ -573,9 +615,11 @@ export default function TeacherTaskDispatchModal({
               ) : (
                 <input
                   type="datetime-local"
+                  aria-label="任务截止时间"
+                  readOnly={isEditing}
                   value={taskDeadline}
                   onChange={(e) => setTaskDeadline(e.target.value)}
-                  className="w-full h-9 px-3 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs"
+                  className="w-full h-9 px-3 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 focus:outline-none focus:border-blue-500 shadow-2xs read-only:bg-slate-50 read-only:text-slate-500"
                 />
               )}
             </div>
@@ -587,11 +631,13 @@ export default function TeacherTaskDispatchModal({
               </label>
               <input
                 type="text"
+                aria-label="任务名称"
+                readOnly={isEditing}
                 required
                 value={dispatchTaskName}
                 onChange={(e) => setDispatchTaskName(e.target.value)}
                 placeholder="请输入任务名称"
-                className="w-full h-9 px-3 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs font-medium"
+                className="w-full h-9 px-3 text-xs border border-slate-300 rounded-lg bg-white text-slate-800 placeholder:text-slate-400 focus:outline-none focus:border-blue-500 shadow-2xs font-medium read-only:bg-slate-50 read-only:text-slate-500"
               />
             </div>
 
@@ -602,10 +648,12 @@ export default function TeacherTaskDispatchModal({
               </label>
               <div className="relative">
                 <select
+                  aria-label="任务类型"
                   value={dispatchTaskType}
+                  disabled={isEditing}
                   onChange={(e) => setDispatchTaskType(e.target.value as any)}
                   required
-                  className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer shadow-2xs"
+                  className="w-full h-9 pl-3 pr-8 text-xs border border-slate-300 rounded-lg bg-white text-slate-700 focus:outline-none focus:border-blue-500 appearance-none cursor-pointer shadow-2xs disabled:bg-slate-50 disabled:text-slate-500 disabled:cursor-default"
                 >
                   <option value="实训任务">实训任务</option>
                   <option value="练习任务">练习任务</option>
@@ -657,7 +705,8 @@ export default function TeacherTaskDispatchModal({
                 <button
                   type="button"
                   onClick={handleToggleSelectAllChapters}
-                  className="px-2.5 py-1 rounded border border-slate-200 hover:border-blue-300 text-[11px] font-medium text-slate-600 hover:text-blue-600 bg-white hover:bg-blue-50/30 transition-colors cursor-pointer shadow-2xs"
+                  disabled={isEditing}
+                  className="px-2.5 py-1 rounded border border-slate-200 hover:border-blue-300 text-[11px] font-medium text-slate-600 hover:text-blue-600 bg-white hover:bg-blue-50/30 transition-colors cursor-pointer shadow-2xs disabled:opacity-50 disabled:cursor-default"
                 >
                   {isAllChaptersSelected ? '取消全选' : '全选'}
                 </button>
@@ -703,12 +752,14 @@ export default function TeacherTaskDispatchModal({
                         {/* 项目级全选复选框 */}
                         <input
                           type="checkbox"
+                          aria-label={`选择${project.title}`}
+                          disabled={isEditing}
                           checked={isProjectAllSelected}
                           ref={(el) => {
                             if (el) el.indeterminate = isProjectPartial;
                           }}
                           onChange={() => handleToggleProjectSelect(project.id)}
-                          className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer"
+                          className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer disabled:cursor-default"
                         />
 
                         {/* 项目名称 */}
@@ -738,13 +789,15 @@ export default function TeacherTaskDispatchModal({
                             <div className="flex items-center space-x-2.5 flex-1 min-w-0 pr-3">
                               <input
                                 type="checkbox"
+                                aria-label={`选择${task.code} ${task.name}`}
+                                disabled={isEditing}
                                 checked={task.selected}
                                 onChange={() => handleToggleTaskSelect(project.id, task.id)}
-                                className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer shrink-0"
+                                className="w-4 h-4 text-blue-600 rounded border-slate-300 focus:ring-blue-500 cursor-pointer shrink-0 disabled:cursor-default"
                               />
                               <span
                                 onClick={() => handleToggleTaskSelect(project.id, task.id)}
-                                className="text-xs text-slate-700 truncate cursor-pointer select-none"
+                                className={`text-xs text-slate-700 truncate select-none ${isEditing ? 'cursor-default' : 'cursor-pointer'}`}
                                 title={`${task.code}: ${task.name}`}
                               >
                                 <span className="font-semibold text-slate-800 mr-1">{task.code}:</span>
@@ -772,9 +825,13 @@ export default function TeacherTaskDispatchModal({
                                 <span className="text-[11px] font-medium text-blue-700 select-none">智能体</span>
                                 <button
                                   type="button"
+                                  role="switch"
+                                  aria-label={`${task.code} ${task.name}智能体`}
+                                  aria-checked={task.agentEnabled}
+                                  disabled={isEditing && !task.selected}
                                   onClick={(e) => handleToggleAgent(project.id, task.id, e)}
                                   title={task.agentEnabled ? '已开启智能体（点击关闭）' : '已隐藏智能体（点击开启）'}
-                                  className={`relative inline-flex h-4 w-7.5 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none ${
+                                  className={`relative inline-flex h-4 w-7.5 shrink-0 cursor-pointer rounded-full transition-colors duration-200 ease-in-out focus:outline-none disabled:opacity-40 disabled:cursor-default ${
                                     task.agentEnabled ? 'bg-blue-600' : 'bg-slate-300'
                                   }`}
                                 >
@@ -814,6 +871,9 @@ export default function TeacherTaskDispatchModal({
             <span>已选章节：<strong className="font-bold text-blue-600">{selectedChaptersCount} 节</strong></span>
             <span className="text-slate-300">｜</span>
             <span>任务类型：<strong className="font-semibold text-slate-800">{dispatchTaskType}</strong></span>
+            {editingTask && (
+              <span>新增学生：<strong className="font-bold text-blue-600">{additionalStudentIds.length} 人</strong></span>
+            )}
           </div>
 
           {/* 右侧操作按钮 */}
@@ -830,8 +890,8 @@ export default function TeacherTaskDispatchModal({
               onClick={handleSubmitDispatch}
               className="inline-flex items-center space-x-1.5 px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-xs font-semibold cursor-pointer transition-all shadow-sm hover:shadow-md active:scale-95"
             >
-              <Send className="w-3.5 h-3.5" />
-              <span>创建并下发任务</span>
+              {isEditing ? <Save className="w-3.5 h-3.5" /> : <Send className="w-3.5 h-3.5" />}
+              <span>{isEditing ? '保存配置' : '创建并下发任务'}</span>
             </button>
           </div>
         </div>

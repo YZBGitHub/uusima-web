@@ -158,8 +158,9 @@ export default function OrdersManagement({ hideTenantSearch = false, isSystemMan
   ];
 
   const [courseSearch, setCourseSearch] = useState('');
+  const [courseAssociationType, setCourseAssociationType] = useState<'package' | 'course'>('package');
   const [selectedCourses, setSelectedCourses] = useState<string[]>([]);
-  const [isCourseDropdownOpen, setIsCourseDropdownOpen] = useState(false);
+  const [selectedIndividualCourses, setSelectedIndividualCourses] = useState<string[]>([]);
   const courses = [
     { id: 'CRS-001', name: '物联网基础课程包', course: '物联网导论', major: '物联网工程', description: '包含传感器、RFID、基础通信理论等内容', cover: 'https://images.unsplash.com/photo-1518770660439-4636190af475?w=200&h=150&fit=crop' },
     { id: 'CRS-002', name: 'AI大模型开发课程', course: '大语言模型原理与实践', major: '人工智能', description: '提供大语言模型的微调、提示词工程等实训环境', cover: 'https://images.unsplash.com/photo-1620712943543-bcc4688e7485?w=200&h=150&fit=crop' },
@@ -174,6 +175,26 @@ export default function OrdersManagement({ hideTenantSearch = false, isSystemMan
     { id: 'CRS-011', name: '数字孪生技术', course: '数字孪生', major: '智能制造', description: '3D建模、数据驱动、虚实同步', cover: 'https://images.unsplash.com/photo-1614729939124-032f0b56c9ce?w=200&h=150&fit=crop' },
     { id: 'CRS-012', name: '机器人操作系统', course: 'ROS基础', major: '机器人工程', description: 'ROS节点通信、导航、机械臂控制', cover: 'https://images.unsplash.com/photo-1485827404703-89b55fcc595e?w=200&h=150&fit=crop' }
   ];
+  const courseAssociationLabel = courseAssociationType === 'package' ? '课程包' : '课程';
+  const courseOptions = courses.map(course => ({
+    ...course,
+    name: courseAssociationType === 'package'
+      ? (course.name.endsWith('课程包') ? course.name : `${course.name.replace(/课程$/, '')}课程包`)
+      : course.course
+  }));
+  const selectedCourseIds = courseAssociationType === 'package' ? selectedCourses : selectedIndividualCourses;
+  const selectedCourseOptions = courseOptions.filter(course => selectedCourseIds.includes(course.id));
+  const courseKeyword = courseSearch.trim().toLowerCase();
+  const filteredCourseOptions = courseOptions.filter(course =>
+    [course.name, course.major].some(value => value.toLowerCase().includes(courseKeyword))
+  );
+  const toggleCourseSelection = (courseId: string) => {
+    const setSelection = courseAssociationType === 'package' ? setSelectedCourses : setSelectedIndividualCourses;
+    setSelection(previous => previous.includes(courseId)
+      ? previous.filter(id => id !== courseId)
+      : [...previous, courseId]
+    );
+  };
 
   const [tenantSearch, setTenantSearch] = useState('');
   const [selectedTenant, setSelectedTenant] = useState<string | null>(presetTenantId || 'TENANT-001');
@@ -664,78 +685,104 @@ export default function OrdersManagement({ hideTenantSearch = false, isSystemMan
                   </div>
                 )}
               </div>
-              <div className="space-y-1 col-span-2 relative">
-                <label className="text-sm text-slate-600">(可选) 课程包（可多选）</label>
-                <div 
-                  className="w-full px-3 py-3 border border-slate-300 rounded bg-white cursor-pointer flex justify-between items-center min-h-[42px] flex-wrap gap-2"
-                  onClick={() => setIsCourseDropdownOpen(!isCourseDropdownOpen)}
-                >
-                  {selectedCourses.length > 0 ? (
-                    selectedCourses.map(courseId => {
-                      const course = courses.find(c => c.id === courseId);
-                      return course ? (
-                        <span key={courseId} className="inline-flex items-center px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded-full border border-blue-100" onClick={e => e.stopPropagation()}>
-                          {course.name}
-                          <X className="w-3 h-3 ml-1 cursor-pointer" onClick={() => setSelectedCourses(selectedCourses.filter(id => id !== courseId))} />
-                        </span>
-                      ) : null;
-                    })
-                  ) : (
-                    <span className="text-slate-400 text-sm">请选择或搜索课程包</span>
-                  )}
-                  <ChevronDown className="w-4 h-4 text-slate-400 ml-auto" />
+              <fieldset className="space-y-3 col-span-2 min-w-0">
+                <legend className="text-sm text-slate-600">关联课程（可选）</legend>
+                <div className="flex items-center gap-6">
+                  {([{ value: 'package', label: '课程包' }, { value: 'course', label: '课程' }] as const).map(option => (
+                    <label key={option.value} className="inline-flex items-center gap-2 cursor-pointer text-sm text-slate-700">
+                      <input
+                        type="radio"
+                        name="order-course-association-type"
+                        value={option.value}
+                        checked={courseAssociationType === option.value}
+                        onChange={() => {
+                          setCourseAssociationType(option.value);
+                          setCourseSearch('');
+                        }}
+                        className="h-4 w-4 accent-blue-600"
+                      />
+                      {option.label}
+                    </label>
+                  ))}
                 </div>
-                
-                {isCourseDropdownOpen && (
-                  <div className="w-full mt-2 bg-white border border-slate-200 rounded-md shadow-sm overflow-hidden flex flex-col">
-                    <div className="p-3 border-b border-slate-100 bg-slate-50">
-                      <div className="relative">
-                        <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
-                        <input
-                          type="text"
-                          placeholder="搜索课程包名称或专业..."
-                          value={courseSearch}
-                          onChange={e => setCourseSearch(e.target.value)}
-                          className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded text-sm focus:outline-none focus:border-blue-500"
-                          onClick={e => e.stopPropagation()}
-                        />
-                      </div>
+                <div className="border border-slate-200 rounded-md overflow-hidden">
+                  <div className="p-3 border-b border-slate-100 bg-slate-50 space-y-3">
+                    <div className="relative">
+                      <Search className="w-4 h-4 text-slate-400 absolute left-3 top-2.5" />
+                      <input
+                        type="search"
+                        aria-label={`搜索${courseAssociationLabel}`}
+                        placeholder={`搜索${courseAssociationLabel}名称或专业...`}
+                        value={courseSearch}
+                        onChange={e => setCourseSearch(e.target.value)}
+                        className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded text-sm focus:outline-none focus:border-blue-500"
+                      />
                     </div>
-                    <div className="p-2 bg-slate-50/50">
-                      <div className="grid grid-cols-4 gap-3">
-                        {courses.filter(c => c.name.includes(courseSearch) || c.major.includes(courseSearch)).map(course => {
-                          const isSelected = selectedCourses.includes(course.id);
+                    <div className="flex justify-between items-center text-xs text-slate-500">
+                      <span>已选择 {selectedCourseIds.length} 个{courseAssociationLabel}（可多选）</span>
+                      {selectedCourseIds.length > 0 && (
+                        <button
+                          type="button"
+                          onClick={() => courseAssociationType === 'package' ? setSelectedCourses([]) : setSelectedIndividualCourses([])}
+                          className="hover:text-red-500 transition-colors"
+                        >
+                          清空
+                        </button>
+                      )}
+                    </div>
+                    {selectedCourseOptions.length > 0 && (
+                      <div className="flex flex-wrap gap-2">
+                        {selectedCourseOptions.map(course => (
+                          <span key={course.id} className="inline-flex items-center px-2 py-1 bg-blue-50 text-blue-700 text-xs rounded-full border border-blue-100">
+                            {course.name}
+                            <button
+                              type="button"
+                              aria-label={`移除${course.name}`}
+                              onClick={() => toggleCourseSelection(course.id)}
+                              className="ml-1 rounded-full hover:bg-blue-100"
+                            >
+                              <X className="w-3 h-3" />
+                            </button>
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                  <div className="p-3 bg-slate-50/50 max-h-72 overflow-y-auto">
+                    {filteredCourseOptions.length > 0 ? (
+                      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3">
+                        {filteredCourseOptions.map(course => {
+                          const isSelected = selectedCourseIds.includes(course.id);
                           return (
-                            <div 
+                            <label
                               key={course.id}
-                              className={`p-3 text-sm bg-white border rounded-lg cursor-pointer flex items-start space-x-3 transition-colors ${
+                              className={`p-3 text-sm bg-white border rounded-lg cursor-pointer flex items-start gap-3 transition-colors ${
                                 isSelected ? 'border-blue-500 shadow-sm ring-1 ring-blue-100' : 'border-slate-200 hover:border-blue-300'
                               }`}
-                              onClick={() => {
-                                if (isSelected) {
-                                  setSelectedCourses(selectedCourses.filter(id => id !== course.id));
-                                } else {
-                                  setSelectedCourses([...selectedCourses, course.id]);
-                                }
-                              }}
                             >
-                              <img src={course.cover} alt={course.name} className="w-16 h-12 object-cover rounded shadow-sm bg-slate-100" />
+                              <input
+                                type="checkbox"
+                                aria-label={course.name}
+                                checked={isSelected}
+                                onChange={() => toggleCourseSelection(course.id)}
+                                className="mt-1 h-4 w-4 shrink-0 rounded accent-blue-600"
+                              />
+                              <img src={course.cover} alt="" className="w-14 h-12 object-cover rounded bg-slate-100 shrink-0" />
                               <div className="flex-1 min-w-0">
-                                <div className="font-medium text-slate-800 mb-1 flex justify-between">
-                                  {course.name}
-                                  {isSelected && <Check className="w-4 h-4 text-blue-500 flex-shrink-0" />}
-                                </div>
-                                <div className="text-xs text-slate-500 mb-1">专业: <span className="text-slate-600 bg-slate-100 px-1 rounded">{course.major}</span></div>
+                                <div className="font-medium text-slate-800 mb-1">{course.name}</div>
+                                <div className="text-xs text-slate-500 mb-1">专业：{course.major}</div>
                                 <div className="text-xs text-slate-400 line-clamp-1" title={course.description}>{course.description}</div>
                               </div>
-                            </div>
+                            </label>
                           );
                         })}
                       </div>
-                    </div>
+                    ) : (
+                      <div className="py-8 text-center text-sm text-slate-400">未找到匹配的{courseAssociationLabel}</div>
+                    )}
                   </div>
-                )}
-              </div>
+                </div>
+              </fieldset>
               <div className="space-y-1 col-span-2">
                 <label className="text-sm text-slate-600">填写备注</label>
                 <textarea rows={2} value={formData.remarks} onChange={e => { setFormData({...formData, remarks: e.target.value}); if (formErrors.remarks) setFormErrors({...formErrors, remarks: ''}) }} className={`w-full px-3 py-2 border ${formErrors.remarks ? 'border-red-500' : 'border-slate-300'} rounded focus:outline-none focus:ring-1 focus:ring-blue-500`} placeholder="补充说明事项，最多500字符"></textarea>
@@ -796,14 +843,11 @@ export default function OrdersManagement({ hideTenantSearch = false, isSystemMan
               <div className="h-px bg-slate-200"></div>
               
               <div>
-                <div className="text-xs font-semibold text-slate-400 mb-2">课程包信息</div>
-                {selectedCourses.length > 0 ? (
+                <div className="text-xs font-semibold text-slate-400 mb-2">关联课程（{courseAssociationLabel}）</div>
+                {selectedCourseOptions.length > 0 ? (
                   <div className="grid grid-cols-2 gap-2">
-                    {selectedCourses.map(courseId => {
-                      const c = courses.find(c => c.id === courseId);
-                      if (!c) return null;
-                      return (
-                        <div key={courseId} className="text-sm text-slate-700 bg-white p-2 rounded border border-slate-200 flex items-center space-x-2">
+                    {selectedCourseOptions.map(c => (
+                        <div key={c.id} className="text-sm text-slate-700 bg-white p-2 rounded border border-slate-200 flex items-center space-x-2">
                           <img src={c.cover} alt={c.name} className="w-10 h-7 object-cover rounded bg-slate-100" />
                           <div className="flex-1 overflow-hidden">
                             <div className="font-medium text-xs truncate">{c.name}</div>
@@ -812,10 +856,9 @@ export default function OrdersManagement({ hideTenantSearch = false, isSystemMan
                             </div>
                           </div>
                         </div>
-                      );
-                    })}
+                    ))}
                   </div>
-                ) : <div className="text-sm text-slate-500">未选择课程包</div>}
+                ) : <div className="text-sm text-slate-500">未选择{courseAssociationLabel}</div>}
               </div>
 
               <div className="h-px bg-slate-200"></div>
@@ -878,7 +921,17 @@ export default function OrdersManagement({ hideTenantSearch = false, isSystemMan
           </button>
           {!isSystemManagement && (
             <button
-              onClick={() => { setShowAddModal(true); setAddStep(hideTenantSearch ? 2 : 1); setFormErrors({}); setFormData({ projectName: "", customerName: "", salesperson: "", orderPrice: "", crmOrderNo: "", remarks: "", regions: [], industryChains: [] }); setSelectedPackages([]); setSelectedCourses([]); setIsCourseDropdownOpen(false); }}
+              onClick={() => {
+                setShowAddModal(true);
+                setAddStep(hideTenantSearch ? 2 : 1);
+                setFormErrors({});
+                setFormData({ projectName: '', customerName: '', salesperson: '', orderPrice: '', crmOrderNo: '', remarks: '', regions: [], industryChains: [] });
+                setSelectedPackages([]);
+                setCourseAssociationType('package');
+                setSelectedCourses([]);
+                setSelectedIndividualCourses([]);
+                setCourseSearch('');
+              }}
               className="flex items-center space-x-1 px-4 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 transition-colors shadow-sm"
             >
               <Plus className="w-4 h-4" />
