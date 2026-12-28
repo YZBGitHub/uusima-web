@@ -127,7 +127,7 @@ export default function App() {
       </div>
 
       {/* 动态页面渲染内容区域 */}
-      <div className="flex-1 relative overflow-x-hidden">
+      <div className="flex-1 relative overflow-x-clip">
         {activeView === "course-hall" && (
           <CourseHall 
             onNavigate={(view, course) => {

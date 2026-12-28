@@ -1,348 +1,202 @@
-import React, { useState, useEffect } from 'react';
-import { ChevronDown, ChevronUp, Search, Bot, BookOpen, Activity, Sparkles } from 'lucide-react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { BookOpen, X } from 'lucide-react';
 import AppHeader from '../../components/AppHeader';
+import {
+  courseLevels, courseMajors, courseSorts, courseTypes, defaultHallCourses,
+  filterHallCourses, getPublishedHallCourses,
+  type CourseCoverTheme, type CourseHallFilters, type HallCourse,
+} from './courseHallCatalog';
 import './halls.css';
+import './course-hall.css';
+
+const asset = (name: string) => `/course-hall/${name}`;
+const PAGE_SIZE = 30;
+const initialFilters: CourseHallFilters = {
+  major: '', subcategory: '', type: '', level: '', tag: '', keyword: '', onlyPurchased: false, sort: '综合排序',
+};
+const coverAssets: Record<CourseCoverTheme, string> = {
+  mobile: '20c08.png', agriculture: 'e5041.png', learning: '8a7e6.png', code: '47a85.png',
+  chip: '306af.png', prism: '42ac3.png', aurora: '44997.png', rings: '5b372.png',
+};
+
+function CourseCover({ course }: { course: HallCourse }) {
+  const environments = course.theme === 'agriculture' ? [] : course.theme === 'learning' ? ['jupyter'] : course.theme === 'code' ? ['nle'] : ['uusima', 'nle', 'jupyter', 'more'];
+  return (
+    <span className={`course-tile-cover course-cover-${course.theme}${course.cover ? ' course-cover-custom' : ''}`}>
+      <img className="course-cover-art" src={course.cover || asset(coverAssets[course.theme])} alt="" loading="lazy" />
+      <img className="course-cover-symbol" src={asset('098fa.png')} alt="" />
+      {!course.isPurchased && <span className="course-cover-lock" title="未购买"><img src={asset('50afd.svg')} alt="未购买" /></span>}
+      {course.isCustom && <span className="course-cover-custom-tag">自建</span>}
+      <span className="course-cover-copy">
+        <span className="course-cover-heading">{course.title}</span>
+        <span className="course-cover-english">{course.theme === 'agriculture' ? 'Development Of AI Agricultural Intelligent Recognition Applications' : course.theme === 'learning' ? 'Machine Learning Basic Application' : 'Project Based Learning And Practical Application Development'}</span>
+      </span>
+      <span className="course-cover-bottom">
+        <span className="course-environments" aria-label="实验环境">
+          {environments.map(environment => environment === 'more' ? <img key={environment} className="course-environment-more" src={asset('4fdba.svg')} alt="更多实验环境" /> : (
+            <span key={environment} className={`course-environment course-environment-${environment}`} title={environment === 'uusima' ? 'UUSIMA' : environment === 'nle' ? '新大陆实验平台' : 'Jupyter'}>
+              <img src={asset(environment === 'uusima' ? '2b67f.png' : environment === 'nle' ? 'cd055.png' : 'd232f.png')} alt={environment === 'uusima' ? 'UUSIMA' : environment === 'nle' ? '新大陆' : 'Jupyter'} />
+            </span>
+          ))}
+        </span>
+        {course.theme !== 'agriculture' && course.theme !== 'learning' && <span className="course-ai-label"><span className="course-ai-symbol"><img src={asset('2c81a.svg')} alt="" /></span><span>AI<span className="course-ai-text">对话</span></span></span>}
+      </span>
+    </span>
+  );
+}
+
+function FilterSelect({ label, value, options, onChange }: { label: string; value: string; options: string[]; onChange: (value: string) => void }) {
+  return (
+    <span className={`course-filter-select${value ? ' has-value' : ''}`}>
+      <select aria-label={label} value={value} onChange={event => onChange(event.target.value)}>
+        <option value="">{label}</option>
+        {options.map(option => <option key={option} value={option}>{option}</option>)}
+      </select>
+      <img src={asset('039d9.svg')} alt="" />
+    </span>
+  );
+}
+
+function HallFooter() {
+  return (
+    <footer className="course-hall-footer">
+      <div className="course-footer-contact">
+        <div><p>商务合作</p><a href="mailto:business@uusima.com">business@uusima.com</a></div>
+        <div><p>公司地址</p><address>北京市海淀区首体南路22号国兴大厦15层</address></div>
+        <a className="course-footer-contact-button" href="mailto:business@uusima.com"><img src={asset('3b52a.svg')} alt="" />联系我们</a>
+      </div>
+      <div className="course-footer-divider"><img src={asset('a689a.svg')} alt="" /></div>
+      <div className="course-footer-bottom">
+        <img className="course-footer-logo" src={asset('ea247.png')} alt="UUSIMA 智慧教学实验平台" />
+        <p>北京新大陆时代科技有限公司　京ICP备2023020373号-1　京B2-20241987　京公网安备11010802045808　京网文【2024】4578-215号</p>
+        <span>探索新大陆 · 开启全球未来</span>
+      </div>
+    </footer>
+  );
+}
 
 export default function CourseHall({ onNavigate }: { onNavigate?: (view: string, extra?: any) => void }) {
-  const [isTenantOpen, setIsTenantOpen] = useState(false);
-  const activeTenant = { name: "教育公司" };
-  const [activeSort, setActiveSort] = useState('默认排序');
-  const [selectedMajor, setSelectedMajor] = useState('全部');
-  const [selectedType, setSelectedType] = useState('全部');
-  const [isFilterExpanded, setIsFilterExpanded] = useState(false);
-  const [onlyPurchased, setOnlyPurchased] = useState(false);
-  const [searchKeyword, setSearchKeyword] = useState('');
-
-  const majors = ['全部', '物联网', '人工智能', '工业互联网', '大数据', '区块链', '专业技术技能', '岗位课程'];
-  const types = ['全部', '岗位技能认证', '基础通识', '专业基础课', '专业核心课', '行业应用课', '技能课程', '岗位认证课'];
-
-  // 从 localStorage 动态读取自建课程中状态为“已发布”的课程（未发布的课程不可在大厅展示）
-  const [publishedCustomCourses, setPublishedCustomCourses] = useState<any[]>([]);
+  const [filters, setFilters] = useState(initialFilters);
+  const [publishedCustomCourses, setPublishedCustomCourses] = useState<HallCourse[]>([]);
+  const [page, setPage] = useState(1);
+  const [isStuck, setIsStuck] = useState(false);
+  const pageRef = useRef<HTMLDivElement>(null);
+  const filterSentinel = useRef<HTMLDivElement>(null);
+  const resultsRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const loadPublishedCourses = () => {
       try {
-        const stored = localStorage.getItem('uusima_custom_courses');
-        if (stored) {
-          const parsed = JSON.parse(stored);
-          if (Array.isArray(parsed)) {
-            const published = parsed
-              .filter((c: any) => c.status === '已发布')
-              .map((c: any) => ({
-                id: c.id,
-                title: c.title,
-                category: c.category || '自建课程',
-                students: 86,
-                desc: c.desc || '自建特色实训课程',
-                isPurchased: true,
-                isCustom: true,
-                gradient: c.gradient || 'from-emerald-500 to-teal-600'
-              }));
-            setPublishedCustomCourses(published);
-          }
-        }
-      } catch (e) {
-        console.error(e);
+        setPublishedCustomCourses(getPublishedHallCourses(localStorage.getItem('uusima_custom_courses')));
+      } catch (error) {
+        console.error('读取已发布课程失败', error);
+        setPublishedCustomCourses([]);
       }
     };
-
     loadPublishedCourses();
     window.addEventListener('storage', loadPublishedCourses);
     return () => window.removeEventListener('storage', loadPublishedCourses);
   }, []);
 
-  const courses = [
-    {
-      id: 'ai-trainer',
-      title: 'AI学伴-人工智能训练师（高级工）软件版',
-      category: '人工智能/机器学习',
-      students: 520,
-      desc: '人工智能训练师（高级工）无人超市商品智慧结算与业务优化...',
-      isPurchased: true,
-      gradient: 'from-blue-600 to-indigo-600'
-    },
-    {
-      id: 1,
-      title: '边缘计算技术应用',
-      category: '物联网/边缘计算',
-      students: 191,
-      desc: '《边缘计算技术应用》课程通...',
-      isPurchased: false,
-      gradient: 'from-indigo-400 to-indigo-300'
-    },
-    {
-      id: 2,
-      title: '软件测试技术',
-      category: '物联网/通用',
-      students: 111,
-      desc: '《软件测试技术》针对不同软...',
-      isPurchased: false,
-      gradient: 'from-blue-400 to-blue-300'
-    },
-    {
-      id: 3,
-      title: '系统运维技术',
-      category: '物联网/通用',
-      students: 195,
-      desc: '本课程围绕智慧果园、智慧家...',
-      isPurchased: false,
-      gradient: 'from-indigo-500 to-indigo-400'
-    },
-    {
-      id: 4,
-      title: '物联网嵌入式技术（仿真）',
-      category: '物联网/嵌入式系统',
-      students: 368,
-      desc: '物联网嵌入式技术（仿真）',
-      isPurchased: false,
-      gradient: 'from-blue-500 to-indigo-500'
-    },
-    {
-      id: 5,
-      title: '传感器技术应用（仿真）',
-      category: '物联网/传感器',
-      students: 250,
-      desc: '传感器技术应用（仿真）',
-      isPurchased: false,
-      gradient: 'from-indigo-400 to-purple-400'
-    },
-    {
-      id: 6,
-      title: '智慧行业应用开发-牧场、家居、温室',
-      category: '物联网/行业应用',
-      students: 249,
-      desc: '本课程以项目式和任务式驱动...',
-      isPurchased: true,
-      gradient: 'from-indigo-400 to-blue-400'
-    },
-    {
-      id: 7,
-      title: '数字孪生应用开发',
-      category: '物联网/前端与可视化',
-      students: 44,
-      desc: '结合Three.js实现工业级数字孪...',
-      isPurchased: false,
-      gradient: 'from-blue-500 to-indigo-500'
-    },
-    {
-      id: 8,
-      title: '工业自动化与PLC编程',
-      category: '工业互联网/自动控制',
-      students: 120,
-      desc: '涵盖常见PLC接口与现场总线系统设计...',
-      isPurchased: true,
-      gradient: 'from-slate-600 to-slate-400'
-    }
-  ];
+  useEffect(() => {
+    const header = pageRef.current?.querySelector('header');
+    if (!header) return;
+    let headerHeight = 0;
+    const updateStickyState = () => {
+      const sentinelTop = filterSentinel.current?.getBoundingClientRect().top;
+      setIsStuck(sentinelTop !== undefined && sentinelTop <= headerHeight);
+    };
+    const updateHeaderHeight = () => {
+      headerHeight = header.getBoundingClientRect().height;
+      pageRef.current?.style.setProperty('--course-nav-height', `${headerHeight}px`);
+      updateStickyState();
+    };
+    const resizeObserver = new ResizeObserver(updateHeaderHeight);
+    resizeObserver.observe(header);
+    window.addEventListener('scroll', updateStickyState, { passive: true });
+    updateHeaderHeight();
+    return () => { resizeObserver.disconnect(); window.removeEventListener('scroll', updateStickyState); };
+  }, []);
 
-  // 合并平台默认课程与已发布的自建课程
-  const allCourses = [...publishedCustomCourses, ...courses];
+  const courses = useMemo(() => [...publishedCustomCourses, ...defaultHallCourses], [publishedCustomCourses]);
+  const filteredCourses = useMemo(() => filterHallCourses(courses, filters), [courses, filters]);
+  const subcategories = useMemo(() => [...new Set(courses.filter(course => !filters.major || course.major === filters.major).map(course => course.subcategory).filter(Boolean))], [courses, filters.major]);
+  const pageCount = Math.max(1, Math.ceil(filteredCourses.length / PAGE_SIZE));
+  const currentPage = Math.min(page, pageCount);
+  const visibleCourses = filteredCourses.slice((currentPage - 1) * PAGE_SIZE, currentPage * PAGE_SIZE);
+  const pageNumbers = Array.from({ length: pageCount }, (_, index) => index + 1).filter(number => pageCount <= 7 || number === 1 || number === pageCount || Math.abs(number - currentPage) <= 1);
 
-  const filteredCourses = allCourses.filter(course => {
-    if (onlyPurchased && !course.isPurchased) {
-      return false;
-    }
-    if (searchKeyword.trim() && !course.title.toLowerCase().includes(searchKeyword.toLowerCase().trim())) {
-      return false;
-    }
-    return true;
-  });
+  const updateFilter = <K extends keyof CourseHallFilters>(key: K, value: CourseHallFilters[K]) => {
+    setFilters(previous => ({ ...previous, [key]: value, ...(key === 'major' ? { subcategory: '' } : {}) }));
+    setPage(1);
+  };
+  const resetFilters = () => { setFilters(initialFilters); setPage(1); };
+  const changePage = (nextPage: number) => {
+    setPage(nextPage);
+    const results = resultsRef.current;
+    if (results) window.scrollTo({ top: window.scrollY + results.getBoundingClientRect().top - (parseFloat(pageRef.current?.style.getPropertyValue('--course-nav-height') || '64') + 80), behavior: 'instant' });
+  };
 
   return (
-    <div className="hall-page hall-course-page min-h-screen bg-[#f5f7f9] flex flex-col font-sans">
-      {/* Header */}
-      <AppHeader
-        className="hall-header"
-        activeTab="course-hall"
-        activeTenant={activeTenant}
-        onNavigate={onNavigate}
-        onSwitchTenant={() => setIsTenantOpen(true)}
-      />
-
-      {/* Main Content */}
-      <div className="hall-course-main flex-1 w-full max-w-[1440px] mx-auto pb-10">
-
-        {/* Search & Filter Top Section */}
-        <div className="hall-course-filters bg-[#eff2f6] px-8 py-6 rounded-b-xl border border-slate-200 border-t-0 mb-6">
-          <div className="hall-heading flex items-center justify-between mb-8">
-            <div className="flex items-center space-x-3">
-              <div className="hall-heading-icon w-10 h-10 bg-blue-100 text-blue-500 rounded-lg flex items-center justify-center shadow-sm">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <div>
-                <h1 className="text-xl font-bold text-slate-800">课程大厅</h1>
-                <p className="text-sm text-slate-500 mt-0.5">真实行业项目实战学习</p>
-              </div>
-            </div>
-
-            <div className="hall-course-search flex items-center border border-slate-200 bg-white rounded-md overflow-hidden w-96 shadow-sm">
-              <div className="relative flex-1 border-r border-slate-200">
-                <select className="w-full appearance-none px-3 py-2 text-sm text-slate-600 bg-transparent outline-none cursor-pointer">
-                  <option value="">请选择标签</option>
-                </select>
-                <ChevronDown className="w-4 h-4 text-slate-400 absolute right-2 top-1/2 -translate-y-1/2 pointer-events-none" />
-              </div>
-              <div className="flex-[2] flex items-center px-3 py-2 relative">
-                <input
-                  type="text"
-                  value={searchKeyword}
-                  onChange={(e) => setSearchKeyword(e.target.value)}
-                  placeholder="请输入课程名进行搜索"
-                  className="w-full text-sm outline-none text-slate-600 bg-transparent"
-                />
-                {searchKeyword && (
-                  <button
-                    onClick={() => setSearchKeyword('')}
-                    className="text-xs text-slate-400 hover:text-slate-600 mr-1"
-                  >
-                    ×
-                  </button>
-                )}
-              </div>
-              <button className="px-4 py-2 hover:bg-slate-50 transition-colors text-slate-400 border-l border-slate-200">
-                <Search className="w-4 h-4" />
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-4">
-            <div className="hall-filter-row flex items-start">
-              <div className="text-sm font-medium text-slate-700 w-20 shrink-0 mt-1.5">专业：</div>
-              <div className="flex flex-wrap gap-2 flex-1 relative pr-16">
-                {majors.map(m => (
-                  <button
-                    key={m}
-                    onClick={() => setSelectedMajor(m)}
-                    className={`hall-filter-chip px-3 py-1.5 text-sm rounded ${selectedMajor === m ? 'bg-blue-100 text-blue-600 border border-blue-200' : 'text-slate-600 hover:text-blue-500 border border-transparent'}`}
-                  >
-                    {m}
-                  </button>
-                ))}
-                <button
-                  onClick={() => setIsFilterExpanded(!isFilterExpanded)}
-                  className="absolute right-0 top-1.5 flex items-center space-x-1 text-sm text-slate-500 hover:text-slate-800 transition-colors"
-                >
-                  <span>{isFilterExpanded ? '收起' : '展开'}</span>
-                  {isFilterExpanded ? <ChevronUp className="w-3.5 h-3.5" /> : <ChevronDown className="w-3.5 h-3.5" />}
-                </button>
-              </div>
-            </div>
-
-            {isFilterExpanded && (
-              <div className="hall-filter-row flex items-start">
-                <div className="text-sm font-medium text-slate-700 w-20 shrink-0 mt-1.5">课程类型：</div>
-                <div className="flex flex-wrap gap-2 flex-1 relative">
-                  {types.map(t => (
-                    <button
-                      key={t}
-                      onClick={() => setSelectedType(t)}
-                      className={`hall-filter-chip px-3 py-1.5 text-sm rounded ${selectedType === t ? 'bg-blue-100 text-blue-600 border border-blue-200' : 'text-slate-600 hover:text-blue-500 border border-transparent'}`}
-                    >
-                      {t}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-
-        <div className="hall-course-results px-8">
-          {/* Tabs & Only Purchased Filter */}
-          <div className="hall-course-toolbar flex items-center justify-between border-b border-slate-200 mb-6 pb-2">
-            <div className="flex items-center space-x-6">
-              {['默认排序', '最新', '使用最多'].map(tab => (
-                <button
-                  key={tab}
-                  onClick={() => setActiveSort(tab)}
-                  className={`hall-sort-option text-sm pb-2 -mb-2.5 transition-colors relative ${activeSort === tab ? 'text-blue-600 font-medium' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  {tab}
-                  {activeSort === tab && (
-                    <div className="absolute bottom-0 left-0 w-full h-0.5 bg-blue-600"></div>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            <label className="flex items-center space-x-2 text-sm text-slate-600 hover:text-slate-900 cursor-pointer select-none">
-              <input
-                type="checkbox"
-                checked={onlyPurchased}
-                onChange={(e) => setOnlyPurchased(e.target.checked)}
-                className="w-4 h-4 rounded border-slate-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
-              />
-              <span>显示已购课程</span>
-            </label>
-          </div>
-
-          {/* Cards Grid */}
-          {filteredCourses.length > 0 ? (
-            <div className="hall-card-grid grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-6">
-              {filteredCourses.map(course => (
-                <div 
-                  key={course.id} 
-                  onClick={() => onNavigate?.('course-detail', course)}
-                  className="hall-course-card bg-white rounded-xl shadow-sm hover:shadow-md transition-shadow border border-slate-100 overflow-hidden flex flex-col cursor-pointer group"
-                >
-                  <div className={`hall-course-cover h-36 w-full relative bg-gradient-to-br ${course.gradient} overflow-hidden flex items-center justify-center p-4`}>
-                    {course.isCustom ? (
-                      <div className="absolute top-2 left-2 bg-emerald-600 text-white text-[11px] font-medium px-2 py-0.5 rounded shadow-sm z-10 flex items-center">
-                        <Sparkles className="w-3 h-3 mr-1" />
-                        自建
-                      </div>
-                    ) : course.isPurchased ? (
-                      <div className="absolute top-2 left-2 bg-[#8cc63f] text-white text-[11px] font-medium px-2 py-0.5 rounded shadow-sm z-10">
-                        已购买
-                      </div>
-                    ) : null}
-                    {/* Decorative backdrop elements (simulating 3D) */}
-                    <div className="absolute right-[-20%] bottom-[-20%] w-32 h-32 bg-white/20 rounded-full blur-2xl group-hover:scale-110 transition-transform duration-500"></div>
-                    <div className="absolute left-[-10%] top-[-10%] w-20 h-20 bg-white/20 rounded-full blur-xl group-hover:scale-110 transition-transform duration-500"></div>
-                    <h3 className="text-white font-bold text-lg text-center relative z-10 shadow-sm opacity-90 group-hover:opacity-100 transition-opacity leading-tight px-2">{course.title}</h3>
-                  </div>
-
-                  <div className="hall-card-body p-4 flex flex-col flex-1">
-                    <h3 className="hall-card-title text-[15px] font-bold text-slate-800 mb-3 line-clamp-1 group-hover:text-blue-600 transition-colors">{course.title}</h3>
-
-                    <div className="flex items-center mb-3 text-xs">
-                      <span className="text-blue-500 font-medium truncate pr-2">{course.category}</span>
-                    </div>
-
-                    <p className="hall-card-description text-xs text-slate-500 mb-4 line-clamp-2 leading-relaxed flex-1">
-                      课程概述：{course.desc}
-                    </p>
-
-                    <div className="flex items-center justify-between mt-auto pt-3 border-t border-slate-50">
-                      <div className="flex items-center space-x-1.5">
-                        <span className="text-xs text-slate-400 mr-1">实验环境：</span>
-                        <div className="w-4 h-4 rounded bg-blue-50 flex items-center justify-center text-blue-500">
-                          <Activity className="w-2.5 h-2.5" />
-                        </div>
-                        <div className="w-4 h-4 rounded bg-indigo-50 flex items-center justify-center text-indigo-500">
-                          <Bot className="w-2.5 h-2.5" />
-                        </div>
-                      </div>
-
-                      <div className="w-6 h-6 rounded-full bg-purple-100 flex items-center justify-center text-[10px] font-bold text-purple-600 shadow-sm">
-                        AI
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <div className="py-20 text-center bg-white rounded-xl border border-slate-100 shadow-sm flex flex-col items-center justify-center">
-              <div className="w-12 h-12 rounded-full bg-slate-100 flex items-center justify-center text-slate-400 mb-3">
-                <BookOpen className="w-6 h-6" />
-              </div>
-              <p className="text-base font-medium text-slate-600">暂无已购课程</p>
-              <p className="text-sm text-slate-400 mt-1">取消勾选后可浏览全部课程</p>
-            </div>
-          )}
+    <div ref={pageRef} className="hall-page hall-course-page course-hall">
+      <div className="course-hero-background" aria-hidden="true">
+        <div className="course-hero-canvas">
+          <div className="course-hero-base"><img src={asset('0da6a.png')} alt="" /></div>
+          <img className="course-hero-color course-hero-color-one" src={asset('02847.svg')} alt="" />
+          <img className="course-hero-color course-hero-color-two" src={asset('3e4ab.svg')} alt="" />
+          <img className="course-hero-color course-hero-color-three" src={asset('da3e3.svg')} alt="" />
+          <img className="course-hero-color course-hero-color-four" src={asset('98383.svg')} alt="" />
+          <img className="course-hero-light" src={asset('83431.svg')} alt="" />
+          <img className="course-hero-spark" src={asset('9799e.svg')} alt="" />
+          <img className="course-hero-fade" src={asset('6c55d.png')} alt="" />
         </div>
       </div>
+      <AppHeader className="hall-header" appearance="course-hall" activeTab="course-hall" onNavigate={onNavigate} onSwitchTenant={() => onNavigate?.('personal')} />
+      <section className="course-hero" aria-labelledby="course-hall-title">
+        <h1 id="course-hall-title">在课程里<span className="course-title-orange">实</span><span className="course-title-blue">践</span>，在项目中<span className="course-title-yellow">成</span><span className="course-title-green">长</span></h1>
+        <p>AI、大数据、化工、农业数字化实战课程，一站式产教学习阵地</p>
+        <form className="course-hall-search" role="search" onSubmit={event => { event.preventDefault(); resultsRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}>
+          <span className="course-search-tag">
+            <select aria-label="课程标签" value={filters.tag} onChange={event => updateFilter('tag', event.target.value)}>
+              <option value="">标签名</option><option>AI学伴</option><option>仿真</option><option>自建课程</option>
+            </select>
+            <img src={asset('edb62.svg')} alt="" />
+          </span>
+          <button type="submit" className="course-search-submit" aria-label="搜索课程"><img src={asset('dc587.svg')} alt="" /></button>
+          <input type="search" aria-label="搜索课程名称" placeholder="请输入你感兴趣的课程名称" value={filters.keyword} onChange={event => updateFilter('keyword', event.target.value)} />
+          {filters.keyword && <button type="button" className="course-search-clear" onClick={() => updateFilter('keyword', '')} aria-label="清空搜索"><X size={16} /></button>}
+        </form>
+      </section>
+      <div className="course-filter-sentinel" ref={filterSentinel} />
+      <div className={`course-hall-filter-bar${isStuck ? ' is-stuck' : ''}`}>
+        <div className="course-hall-filter-inner">
+          <nav className="course-major-tabs" aria-label="课程专业">
+            {courseMajors.map((major, index) => <button type="button" key={major} aria-pressed={filters.major === (index === 0 ? '' : major)} onClick={() => updateFilter('major', index === 0 ? '' : major)}>{major}</button>)}
+          </nav>
+          <div className="course-secondary-filters">
+            <FilterSelect label="子类" value={filters.subcategory} options={subcategories} onChange={value => updateFilter('subcategory', value)} />
+            <FilterSelect label="类型" value={filters.type} options={courseTypes} onChange={value => updateFilter('type', value)} />
+            <FilterSelect label="层次" value={filters.level} options={courseLevels} onChange={value => updateFilter('level', value)} />
+            <span className="course-filter-select course-sort-select"><select aria-label="课程排序" value={filters.sort} onChange={event => updateFilter('sort', event.target.value)}>{courseSorts.map(sort => <option key={sort}>{sort}</option>)}</select><img src={asset('039d9.svg')} alt="" /></span>
+            <label className="course-purchased-filter"><input type="checkbox" checked={filters.onlyPurchased} onChange={event => updateFilter('onlyPurchased', event.target.checked)} /><span className="course-checkbox" aria-hidden="true">{filters.onlyPurchased && <img src={asset('956af.svg')} alt="" />}</span>显示我的课程</label>
+          </div>
+        </div>
+      </div>
+      <main ref={resultsRef} className="course-hall-results" aria-label="课程列表">
+        <p className="sr-only" aria-live="polite">共 {filteredCourses.length} 门课程，第 {currentPage} 页，共 {pageCount} 页</p>
+        {visibleCourses.length ? <div className="course-tile-grid">
+          {visibleCourses.map(course => <button type="button" key={`${course.isCustom ? 'custom' : 'platform'}-${course.id}`} className="course-tile" onClick={() => onNavigate?.('course-detail', course)} aria-label={`查看课程：${course.title}`}>
+            <CourseCover course={course} />
+            <span className="course-tile-title" title={course.title}>{course.title}</span>
+          </button>)}
+        </div> : <div className="course-hall-empty"><BookOpen size={36} /><h2>暂无匹配的课程</h2><p>试试其他关键词，或调整筛选条件</p><button type="button" onClick={resetFilters}>重置筛选</button></div>}
+        {visibleCourses.length > 0 && <nav className="course-hall-pagination" aria-label="课程分页">
+          <button type="button" aria-label="上一页" disabled={currentPage === 1} onClick={() => changePage(currentPage - 1)}><img src={asset('495b3.svg')} alt="" /></button>
+          {pageNumbers.map((number, index) => <React.Fragment key={number}>{index > 0 && number - pageNumbers[index - 1] > 1 && <span className="course-page-ellipsis"><img src={asset('74577.svg')} alt="更多页码" /></span>}<button type="button" className="course-page-number" aria-label={`第 ${number} 页`} aria-current={number === currentPage ? 'page' : undefined} onClick={() => changePage(number)}>{number}</button></React.Fragment>)}
+          <button type="button" aria-label="下一页" disabled={currentPage === pageCount} onClick={() => changePage(currentPage + 1)}><img src={asset('d2af7.svg')} alt="" /></button>
+        </nav>}
+      </main>
+      <HallFooter />
     </div>
   );
 }

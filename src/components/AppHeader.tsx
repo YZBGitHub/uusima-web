@@ -8,6 +8,7 @@ export interface AppHeaderProps {
   onNavigate?: (view: any) => void;
   onSwitchTenant?: () => void;
   className?: string;
+  appearance?: 'default' | 'course-hall';
 }
 
 export default function AppHeader({
@@ -16,7 +17,10 @@ export default function AppHeader({
   onNavigate,
   onSwitchTenant,
   className = '',
+  appearance = 'default',
 }: AppHeaderProps) {
+  const isCourseHall = appearance === 'course-hall';
+  const externalIcon = isCourseHall ? <img src="/course-hall/5af29.svg" alt="" className="course-nav-external" /> : null;
   return (
     <header className={`bg-white px-6 py-3 flex items-center justify-between border-b border-slate-100 sticky top-0 z-50 shadow-sm ${className}`}>
       <div className="flex items-center space-x-12">
@@ -25,7 +29,7 @@ export default function AppHeader({
           className="flex items-center cursor-pointer select-none"
           onClick={() => onNavigate?.('course-hall')}
         >
-          <img src="/logo.png" alt="UUSIMA 智慧教学实验平台" className="h-8 object-contain" />
+          <img src={isCourseHall ? '/course-hall/ea247.png' : '/logo.png'} alt="UUSIMA 智慧教学实验平台" className="h-8 object-contain" />
         </div>
 
         {/* Navigation Links */}
@@ -54,7 +58,7 @@ export default function AppHeader({
             rel="noopener noreferrer"
             className="hover:text-blue-500 transition-colors"
           >
-            AI技能分析系统
+            AI技能分析系统{externalIcon}
           </a>
           <a
             href="https://lct-xy.nlecloud.com/"
@@ -62,7 +66,7 @@ export default function AppHeader({
             rel="noopener noreferrer"
             className="hover:text-blue-500 transition-colors"
           >
-            AI产教融合系统
+            AI产教融合系统{externalIcon}
           </a>
           <a
             href="https://deviceai.nlecloud.com/"
@@ -70,14 +74,14 @@ export default function AppHeader({
             rel="noopener noreferrer"
             className="hover:text-blue-500 transition-colors"
           >
-            硬件智能体系统
+            硬件智能体系统{externalIcon}
           </a>
           <a
             href="#"
             className="hover:text-blue-500 transition-colors"
             onClick={(e) => e.preventDefault()}
           >
-            考试系统
+            考试系统{externalIcon}
           </a>
         </nav>
       </div>
@@ -85,8 +89,7 @@ export default function AppHeader({
       {/* Right Actions */}
       <div className="flex items-center space-x-6 text-sm">
         <button className="flex items-center text-slate-600 hover:text-blue-500 transition-colors cursor-pointer">
-          <Languages className="w-4 h-4 mr-1" />
-          En
+          {isCourseHall ? <><span className="course-nav-language-active">中</span><span>En</span></> : <><Languages className="w-4 h-4 mr-1" />En</>}
         </button>
         <button
           onClick={() => onNavigate?.('personal')}
