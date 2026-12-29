@@ -3,7 +3,7 @@ import { Search, Edit2, Trash2, Shield, ShoppingCart, Users, Activity, X, MoreHo
 import { motion, AnimatePresence } from 'framer-motion';
 
 // We will import these if they exist, but they are full pages.
-import TenantResourceOverview from './TenantResourceOverview';
+import OnlineTenantResources from './OnlineTenantResources';
 import OrdersManagement from '../operation/OrdersManagement';
 import UsersManagement from '../system/UsersManagement';
 import PortalConfigModal from '../../components/PortalConfigModal';
@@ -343,7 +343,7 @@ export default function OnlineTenants() {
     let content = null;
     switch (modalState.type) {
       case 'resource':
-        content = <TenantResourceOverview tenantType="online" />;
+        content = <React.Fragment key={modalState.tenant.id}><OnlineTenantResources tenant={modalState.tenant} /></React.Fragment>;
         break;
       case 'orders':
         content = <OrdersManagement hideTenantSearch={true} presetTenantId={modalState.tenant.id} presetTenantName={modalState.tenant.name} />;
@@ -373,11 +373,11 @@ export default function OnlineTenants() {
               '成员管理'
             }
           </h3>
-          <button onClick={closeModal} className="text-slate-400 hover:text-slate-600">
+          <button aria-label="关闭租户弹窗" onClick={closeModal} className="text-slate-400 hover:text-slate-600">
             <X className="w-5 h-5" />
           </button>
         </div>
-        <div className="flex-1 overflow-auto relative p-4">
+        <div className={`flex-1 overflow-auto relative ${modalState.type === 'resource' ? '' : 'p-4'}`}>
           {content}
         </div>
       </div>
@@ -663,7 +663,7 @@ export default function OnlineTenants() {
               initial={{ opacity: 0, scale: 0.95, y: 10 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white rounded-xl shadow-2xl w-full max-w-7xl overflow-hidden relative z-10"
+              className={`bg-white rounded-xl shadow-2xl w-full overflow-hidden relative z-10 ${modalState.type === 'resource' ? 'max-w-[1610px]' : 'max-w-7xl'}`}
             >
               {renderModalContent()}
             </motion.div>

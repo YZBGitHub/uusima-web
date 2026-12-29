@@ -62,7 +62,7 @@ export interface TaskConfiguration {
   studentIds: string[];
   chapterProjects: ChapterProjectNode[];
   allowStudentViewScore?: boolean;
-  status: '进行中' | '已归档';
+  status: '进行中' | '已归档' | '已取消';
   totalCount: number;
 }
 

@@ -62,8 +62,13 @@ import CustomCourseManagement from '../course/CustomCourseManagement';
 import UsersManagement from '../system/UsersManagement';
 import OrdersManagement from '../operation/OrdersManagement';
 import LabManagement from '../operation/LabManagement';
+import LabPrestartManagement from '../operation/LabPrestartManagement';
 import TeacherTeaching from './TeacherTeaching';
+import { useCourseTasks } from './courseTasks';
+import CourseTaskManagement from '../course/CourseTaskManagement';
 import StudentStudies from './StudentStudies';
+import StudentExams from './StudentExams';
+import './studentExams.css';
 import './personal.css';
 import CourseLearning from '../course/CourseLearning';
 import TeacherCourseEditor from '../course/TeacherCourseManagement/TeacherCourseEditor';
@@ -316,6 +321,7 @@ export default function Personal({
   initialRole?: UserRole;
   initialMenu?: string;
 }) {
+  const taskStore = useCourseTasks();
   // 当前角色，默认为学生，可随时弹窗切换
   const [currentRole, setCurrentRole] = useState<UserRole>(initialRole || 'student');
   // 首次进入我的主页，若未指定明确的初始菜单，则弹窗让用户选择角色
@@ -698,6 +704,7 @@ export default function Personal({
             icon: Book,
             children: [
               { id: 'course-list', label: '课程列表', icon: Book },
+              { id: 'course-tasks-admin', label: '课程任务管理', icon: CheckSquare },
               { id: 'custom-courses-admin', label: '自建课程管理', icon: BookMarked },
               {
                 id: 'questions',
@@ -720,10 +727,11 @@ export default function Personal({
             children: [
               {
                 id: 'lab-management',
-                label: '实验管理',
+                label: '实验环境',
                 icon: Terminal,
                 children: [
-                  { id: 'lab-list', label: '实验列表', icon: List }
+                  { id: 'lab-list', label: '实验列表', icon: List },
+                  { id: 'lab-prestart', label: '预启动管理', icon: Timer }
                 ]
               }
             ]
@@ -2397,6 +2405,9 @@ export default function Personal({
     if (activeMenu === 'course-list' || activeMenu === 'course-management') {
       return <CourseManagement />;
     }
+    if (activeMenu === 'course-tasks-admin' && currentRole === 'super_admin') {
+      return <CourseTaskManagement store={taskStore} />;
+    }
     // 4.0 超级管理员-自建课程管理
     if (activeMenu === 'custom-courses-admin') {
       return (
@@ -2422,7 +2433,8 @@ export default function Personal({
       return <OrdersManagement hideTenantSearch={currentRole === 'school_admin'} />;
     }
     // 7. 考试与竞赛
-    if (activeMenu === 'my-exams' || activeMenu === 'exams') {
+    if (activeMenu === 'my-exams' && currentRole === 'student') return <StudentExams />;
+    if (activeMenu === 'exams') {
       return renderExamsView();
     }
     // 8. 我的学习（参考截图1:1高保真界面）
@@ -2451,9 +2463,12 @@ export default function Personal({
     }
     // 9. 我的教学 / 教学管理（参考截图1:1高保真教学任务中心）
     if (activeMenu === 'teaching' || activeMenu === 'my-teaching') {
-      return <TeacherTeaching />;
+      return <TeacherTeaching store={taskStore} />;
     }
-    // 10. 运维管理 - 实验管理 - 实验列表（参考截图1:1复刻）
+    // 10. 运维管理 - 实验环境
+    if (activeMenu === 'lab-prestart' && currentRole === 'super_admin') {
+      return <LabPrestartManagement />;
+    }
     if (activeMenu === 'lab-list' || activeMenu === 'lab-management' || activeMenu === 'ops-management') {
       return <LabManagement />;
     }
@@ -2698,7 +2713,7 @@ export default function Personal({
                           const isCurrentActive = activeMenu === child.id || isSubChildActive;
                           const isSubMenuExpanded = openMenuIds[child.id] ?? true;
 
-                          // 若二级菜单含有三级子菜单（如题库管理 -> 试题管理、实验管理 -> 实验列表）
+                          // 若二级菜单含有三级子菜单（如题库管理 -> 试题管理、实验环境 -> 实验列表）
                           if (hasSubChildren) {
                             return (
                               <div key={child.id} className="space-y-0.5">
@@ -2706,7 +2721,7 @@ export default function Personal({
                                   type="button"
                                   onClick={() => {
                                     toggleMenuOpen(child.id);
-                                    if (child.children && child.children.length > 0) {
+                                    if (!isSubChildActive && child.children && child.children.length > 0) {
                                       const defaultSubId = child.children[0].id;
                                       if (activeMenu !== defaultSubId) {
                                         setActiveMenu(defaultSubId);
@@ -2787,6 +2802,7 @@ export default function Personal({
               return (
                 <button
                   key={item.id}
+                  aria-label={item.label}
                   onClick={() => {
                     setActiveMenu(item.id);
                     setEditingTeacherCourse(null);
@@ -3256,7 +3272,9 @@ export default function Personal({
           ...purchasedCourses.map(c => `${c.title}（${c.category}）`),
           ...BASE_COURSE_SELECT_OPTIONS
         ]}
-        onDispatchSuccess={({ taskName, targetClass, chaptersCount }) => {
+        onDispatchSuccess={data => {
+          taskStore.dispatchTask(data);
+          const { taskName, targetClass, chaptersCount } = data;
           setDispatchSuccessToast(`任务《${taskName}》已成功下发至 ${targetClass}！已授权 ${chaptersCount} 节教学小节。`);
           setTimeout(() => setDispatchSuccessToast(''), 3500);
         }}

@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { motion, AnimatePresence } from "motion/react";
 
-const mockUsers = [
+export const mockUsers = [
   {
     id: "1",
     account: "15020019003",

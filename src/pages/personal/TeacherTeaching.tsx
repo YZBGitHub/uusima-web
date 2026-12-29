@@ -29,149 +29,14 @@ import {
   FolderTree,
   Sparkles
 } from 'lucide-react';
-import TeacherTaskDispatchModal, { generateChapterProjects } from './TeacherTaskDispatchModal';
+import TeacherTaskDispatchModal from './TeacherTaskDispatchModal';
 import TeacherTaskConfigModal from './TeacherTaskConfigModal';
-import { DEFAULT_CLASS_OPTIONS, getClassStudents, getDispatchedStudentIds, updateTaskConfiguration } from './teacherTaskConfiguration';
-import type { EditableTeachingTask, TaskConfigurationUpdate } from './teacherTaskConfiguration';
+import { updateTaskConfiguration } from './teacherTaskConfiguration';
+import type { TaskConfigurationUpdate } from './teacherTaskConfiguration';
 
-export interface TaskItem extends EditableTeachingTask {
-  id: string;
-  name: string;
-  type: '练习任务' | '实训任务' | '考试任务';
-  status: '进行中' | '已归档';
-  auditStatus: '审核通过' | '审核中' | '未通过';
-  dispatchTime: string;
-  product: string;
-  duration: number; // 分钟
-  submittedCount: number;
-  totalCount: number;
-  allowStudentViewScore?: boolean;
-  courseTitle: string;
-}
-
-// 模拟截图中的真实数据（10 条记录）
-const INITIAL_TASKS: Omit<TaskItem, 'targetClass' | 'studentIds' | 'chapterProjects' | 'courseTitle'>[] = [
-  {
-    id: '1',
-    name: 'AI学伴-功能演示 1789454686416',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2026-9-15 14:44:54',
-    product: 'AI学伴产品',
-    duration: 1000,
-    submittedCount: 0,
-    totalCount: 6
-  },
-  {
-    id: '2',
-    name: '自然语言处理技术与应用17888240735441',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2026-9-8 10:32:03',
-    product: 'AI学伴产品',
-    duration: 1000,
-    submittedCount: 0,
-    totalCount: 6
-  },
-  {
-    id: '3',
-    name: '智慧园区-虚实验台V1.21781611613917',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2026-6-16 20:07:16',
-    product: '智慧园区云部',
-    duration: 1000,
-    submittedCount: 0,
-    totalCount: 4
-  },
-  {
-    id: '4',
-    name: '硬件模块-任务名称仅针对下发',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2025-12-18 21:57:09',
-    product: '硬件开发平台',
-    duration: 1000,
-    submittedCount: 1,
-    totalCount: 4
-  },
-  {
-    id: '5',
-    name: '智慧水务1765818101176',
-    type: '练习任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2025-12-16 01:01:49',
-    product: '智慧水务系统',
-    duration: 1000,
-    submittedCount: 0,
-    totalCount: 4
-  },
-  {
-    id: '6',
-    name: '硬件模块1765817675729',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2025-12-16 00:54:48',
-    product: '硬件开发平台',
-    duration: 1000,
-    submittedCount: 1,
-    totalCount: 4
-  },
-  {
-    id: '7',
-    name: '计算机专业业务开发-计算机类1765106285345',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2025-12-7 19:22:45',
-    product: '云端实训产品',
-    duration: 1000,
-    submittedCount: 1,
-    totalCount: 1
-  },
-  {
-    id: '8',
-    name: '智慧水务业务开发1765105085376',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2025-12-7 18:24:06',
-    product: '云端实训产品',
-    duration: 1000,
-    submittedCount: 0,
-    totalCount: 1
-  },
-  {
-    id: '9',
-    name: 'AI视觉图像处理业务开发1765102965911',
-    type: '实训任务',
-    status: '进行中',
-    auditStatus: '审核通过',
-    dispatchTime: '2025-12-7 10:23:18',
-    product: 'AI视觉产品',
-    duration: 1000,
-    submittedCount: 0,
-    totalCount: 1
-  },
-  {
-    id: '10',
-    name: '网络安全渗透实训考核20250912001',
-    type: '考试任务',
-    status: '已归档',
-    auditStatus: '审核通过',
-    dispatchTime: '2025-09-12 09:00:00',
-    product: '网络安全防线产品',
-    duration: 120,
-    submittedCount: 28,
-    totalCount: 28
-  }
-];
+import { isMyTask, submissionsFor, type TaskItem, type CourseTaskStore } from './courseTasks';
+import SubmissionProgress from './SubmissionProgress';
+export type { TaskItem } from './courseTasks';
 
 // 教学小节步骤定义（支持细粒度智能体控制）
 export interface ChapterTaskStep {
@@ -416,10 +281,10 @@ const STUDENT_LIST = [
   '物联网工程2201班 (30人)'
 ];
 
-export default function TeacherTeaching() {
+export default function TeacherTeaching({ store }: { store: CourseTaskStore }) {
   // 顶部 Tab 状态
   const [taskCategory, setTaskCategory] = useState<'全部' | '练习任务' | '实训任务' | '考试任务'>('全部');
-  const [taskStatus, setTaskStatus] = useState<'进行中' | '已归档'>('进行中');
+  const [taskStatus, setTaskStatus] = useState<TaskItem['status']>('进行中');
 
   // 搜索关键字
   const [searchKeyword, setSearchKeyword] = useState('');
@@ -430,13 +295,8 @@ export default function TeacherTeaching() {
   const [jumpPage, setJumpPage] = useState('1');
 
   // 任务数据
-  const [tasks, setTasks] = useState<TaskItem[]>(() => INITIAL_TASKS.map(task => ({
-    ...task,
-    courseTitle: task.name,
-    targetClass: DEFAULT_CLASS_OPTIONS[0],
-    studentIds: getClassStudents(DEFAULT_CLASS_OPTIONS[0]).slice(0, task.totalCount).map(student => student.id),
-    chapterProjects: generateChapterProjects(task.name)
-  })));
+  const { tasks: allTasks, setTasks, dispatchTask } = store;
+  const tasks = useMemo(() => allTasks.filter(isMyTask), [allTasks]);
 
   // 活跃操作卡片下拉菜单
   const [activeMenuId, setActiveMenuId] = useState<string | null>(null);
@@ -463,38 +323,7 @@ export default function TeacherTeaching() {
   // 教学章节树形状态（每个实验步骤均可独立配置智能体显隐）
   const [chapterProjects, setChapterProjects] = useState<ChapterProjectNode[]>(DEFAULT_CHAPTER_PROJECTS);
 
-  // 批改作业模拟名单
-  const mockSubmissions = useMemo(() => {
-    if (!gradingTask) return [];
-    const submitted = gradingTask.submittedCount;
-    const students = [
-      { name: '张子轩', id: '20220101', score: 92, submitted: true, submitTime: '2026-09-16 10:20:15', status: '已批改' },
-      { name: '李雨桐', id: '20220102', score: null, submitted: true, submitTime: '2026-09-16 11:45:32', status: '待批改' },
-      { name: '王俊杰', id: '20220103', score: null, submitted: false, submitTime: '-', status: '未提交' },
-      { name: '陈思琪', id: '20220104', score: 88, submitted: true, submitTime: '2026-09-15 17:12:00', status: '已批改' },
-      { name: '杨浩然', id: '20220105', score: null, submitted: false, submitTime: '-', status: '未提交' },
-      { name: '赵若涵', id: '20220106', score: 95, submitted: true, submitTime: '2026-09-15 15:30:22', status: '已批改' }
-    ];
-    const classStudents = new Map(getClassStudents(gradingTask.targetClass).map(student => [student.id, student]));
-    return gradingTask.studentIds.flatMap((studentId, index) => {
-      const student = classStudents.get(studentId);
-      if (!student) return [];
-      const submission = students[index];
-      const score = index < submitted ? submission?.score ?? null : null;
-      return [{
-        name: student.name,
-        id: student.studentNo,
-        score,
-        submitTime: index < submitted ? submission?.submitTime ?? '-' : '-',
-        submitted: index < submitted,
-        status: index < submitted ? (score !== null ? '已批改' : '待批改') : '未提交'
-      }];
-    });
-  }, [gradingTask]);
-
-  // 状态计数
-  const activeCount = useMemo(() => tasks.filter(t => t.status === '进行中').length, [tasks]);
-  const archivedCount = useMemo(() => tasks.filter(t => t.status === '已归档').length, [tasks]);
+  const mockSubmissions = useMemo(() => gradingTask ? submissionsFor(gradingTask) : [], [gradingTask]);
 
   // 数据过滤逻辑
   const filteredTasks = useMemo(() => {
@@ -650,49 +479,6 @@ export default function TeacherTeaching() {
     setIsDispatchModalOpen(true);
   };
 
-  // 处理下发新任务
-  const handleCreateTask = (e?: React.FormEvent) => {
-    if (e) e.preventDefault();
-    if (!dispatchTaskName.trim()) {
-      alert('请输入任务名称');
-      return;
-    }
-    if (selectedChaptersCount === 0) {
-      alert('请至少选择一个教学章节任务小节！');
-      return;
-    }
-
-    const newTask: TaskItem = {
-      id: Date.now().toString(),
-      name: dispatchTaskName.trim(),
-      type: dispatchTaskType || '实训任务',
-      status: '进行中',
-      auditStatus: '审核通过',
-      dispatchTime: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
-      product: selectedCourseResource.includes('智慧水务')
-        ? '智慧水务系统'
-        : selectedCourseResource.includes('智慧园区')
-        ? '智慧园区云部'
-        : selectedCourseResource.includes('硬件')
-        ? '硬件开发平台'
-        : 'AI学伴产品',
-      duration: parseInt(taskDuration, 10) || 1000,
-      timeType,
-      deadline: timeType === 'deadline' ? taskDeadline : undefined,
-      submittedCount: 0,
-      courseTitle: selectedCourseResource,
-      targetClass: selectedClass,
-      studentIds: getDispatchedStudentIds(selectedClass, selectedStudentGroup),
-      chapterProjects,
-      totalCount: getDispatchedStudentIds(selectedClass, selectedStudentGroup).length
-    };
-
-    setTasks([newTask, ...tasks]);
-    setIsDispatchModalOpen(false);
-    setToastMessage(`任务《${dispatchTaskName}》创建并下发成功！已授权 ${selectedChaptersCount} 节教学小节。`);
-    setTimeout(() => setToastMessage(''), 3500);
-  };
-
   // 归档或删除
   const handleArchiveTask = (id: string) => {
     setTasks(prev => prev.map(t => t.id === id ? { ...t, status: t.status === '进行中' ? '已归档' : '进行中' } : t));
@@ -720,52 +506,6 @@ export default function TeacherTeaching() {
     setTimeout(() => setToastMessage(''), 3500);
   };
 
-  // 渲染环形进度条组件（完全还原截图中的圆形设计）
-  const renderCircularProgress = (submitted: number, total: number) => {
-    const percentage = total > 0 ? Math.round((submitted / total) * 100) : 0;
-    const radius = 21;
-    const strokeWidth = 3.5;
-    const circumference = 2 * Math.PI * radius;
-    const strokeDashoffset = circumference - (percentage / 100) * circumference;
-
-    return (
-      <div className="relative w-12 h-12 flex items-center justify-center">
-        <svg className="w-12 h-12 -rotate-90 transform" viewBox="0 0 50 50">
-          {/* 背景圆环 */}
-          <circle
-            cx="25"
-            cy="25"
-            r={radius}
-            stroke="#e2e8f0"
-            strokeWidth={strokeWidth}
-            fill="none"
-          />
-          {/* 进度圆环 - 截图中的绿色环形 */}
-          <circle
-            cx="25"
-            cy="25"
-            r={radius}
-            stroke="#52c41a"
-            strokeWidth={strokeWidth}
-            fill="none"
-            strokeDasharray={circumference}
-            strokeDashoffset={strokeDashoffset}
-            strokeLinecap="round"
-            className="transition-all duration-500 ease-out"
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center leading-none text-center">
-          <span className="text-[10px] font-semibold text-slate-700 tracking-tighter">
-            {submitted}/{total}
-          </span>
-          <span className="text-[8px] text-slate-400 mt-0.5 scale-90 origin-center">
-            已提交
-          </span>
-        </div>
-      </div>
-    );
-  };
-
   return (
     <div className="personal-teaching flex-1 flex flex-col bg-[#f5f7fa] h-full overflow-hidden text-slate-800" onClick={() => setActiveMenuId(null)}>
       {/* 顶部白色容器：包含一级分类与二级状态Tab */}
@@ -790,41 +530,18 @@ export default function TeacherTeaching() {
           ))}
         </div>
 
-        {/* 二级状态导航（进行中 / 已归档） */}
         <div className="flex items-center space-x-6 text-xs md:text-sm border-t border-slate-100 pt-1">
-          <button
-            onClick={() => {
-              setTaskStatus('进行中');
-              setCurrentPage(1);
-            }}
-            className={`py-2 relative font-medium transition-colors cursor-pointer flex items-center ${
-              taskStatus === '进行中'
-                ? 'text-blue-600'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span>进行中 ({activeCount})</span>
-            {taskStatus === '进行中' && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-blue-600 rounded-full" />
-            )}
-          </button>
-
-          <button
-            onClick={() => {
-              setTaskStatus('已归档');
-              setCurrentPage(1);
-            }}
-            className={`py-2 relative font-medium transition-colors cursor-pointer flex items-center ${
-              taskStatus === '已归档'
-                ? 'text-blue-600'
-                : 'text-slate-500 hover:text-slate-800'
-            }`}
-          >
-            <span>已归档 ({archivedCount})</span>
-            {taskStatus === '已归档' && (
-              <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-blue-600 rounded-full" />
-            )}
-          </button>
+          {(['进行中', '已归档', '已取消'] as const).map(status => {
+            const count = tasks.filter(t => t.status === status).length;
+            if (status === '已取消' && !count) return null;
+            return (
+              <button key={status} onClick={() => { setTaskStatus(status); setCurrentPage(1); }}
+                className={`py-2 relative font-medium transition-colors cursor-pointer ${taskStatus === status ? 'text-blue-600' : 'text-slate-500 hover:text-slate-800'}`}>
+                {status} ({count})
+                {taskStatus === status && <span className="absolute bottom-0 left-0 right-0 h-[2px] bg-blue-600 rounded-full" />}
+              </button>
+            );
+          })}
         </div>
       </div>
 
@@ -892,7 +609,7 @@ export default function TeacherTeaching() {
                     </span>
 
                     {/* 更多菜单按钮 */}
-                    <div className="relative" onClick={(e) => e.stopPropagation()}>
+                    {task.status !== '已取消' && <div className="relative" onClick={(e) => e.stopPropagation()}>
                       <button
                         onClick={() => setActiveMenuId(activeMenuId === task.id ? null : task.id)}
                         className="p-0.5 text-slate-400 hover:text-slate-700 rounded hover:bg-slate-100 cursor-pointer"
@@ -928,7 +645,7 @@ export default function TeacherTeaching() {
                           </button>
                         </div>
                       )}
-                    </div>
+                    </div>}
                   </div>
                 </div>
 
@@ -961,12 +678,12 @@ export default function TeacherTeaching() {
                   <div className="flex items-center space-x-4 shrink-0 pl-2">
                     {/* 环形进度圈 & 批改作业 */}
                     <div className="flex flex-col items-center justify-center">
-                      {renderCircularProgress(task.submittedCount, task.totalCount)}
+                      <SubmissionProgress submitted={task.submittedCount} total={task.totalCount} />
                       <button
                         onClick={() => setGradingTask(task)}
                         className="mt-1.5 text-[11px] text-slate-600 hover:text-blue-600 font-normal cursor-pointer transition-colors"
                       >
-                        批改作业
+                        {task.status === '已取消' ? '查看提交' : '批改作业'}
                       </button>
                     </div>
 
@@ -1095,34 +812,9 @@ export default function TeacherTeaching() {
         onClose={() => setIsDispatchModalOpen(false)}
         initialCourseTitle={selectedCourseResource}
         availableCourseTitles={COURSE_SELECT_OPTIONS}
-        onDispatchSuccess={({ taskName, targetClass, chaptersCount, courseTitle, taskType, duration, timeType, deadline, allowStudentViewScore, studentIds, chapterProjects }) => {
-          const newTask: TaskItem = {
-            id: Date.now().toString(),
-            name: taskName,
-            type: taskType || '实训任务',
-            status: '进行中',
-            auditStatus: '审核通过',
-            dispatchTime: new Date().toLocaleString('zh-CN', { hour12: false }).replace(/\//g, '-'),
-            product: courseTitle.includes('智慧水务')
-              ? '智慧水务系统'
-              : courseTitle.includes('智慧园区')
-              ? '智慧园区云部'
-              : courseTitle.includes('硬件')
-              ? '硬件开发平台'
-              : 'AI学伴产品',
-            duration: duration || 1000,
-            timeType,
-            deadline,
-            submittedCount: 0,
-            allowStudentViewScore,
-            courseTitle,
-            targetClass,
-            studentIds,
-            chapterProjects,
-            totalCount: studentIds.length
-          };
-
-          setTasks(previous => [newTask, ...previous]);
+        onDispatchSuccess={data => {
+          dispatchTask(data);
+          const { taskName, chaptersCount } = data;
           setToastMessage(`任务《${taskName}》创建并下发成功！已授权 ${chaptersCount} 节教学小节。`);
           setTimeout(() => setToastMessage(''), 3500);
         }}
@@ -1170,7 +862,7 @@ export default function TeacherTeaching() {
               <div className="bg-amber-50/60 p-2.5 rounded border border-amber-100 text-center">
                 <div className="text-[11px] text-amber-600 font-medium">待批改</div>
                 <div className="text-base font-bold text-amber-900 mt-0.5">
-                  {Math.max(0, gradingTask.submittedCount - 1)} 人
+                  {mockSubmissions.filter(row => row.status === '待批改').length} 人
                 </div>
               </div>
             </div>
@@ -1222,7 +914,7 @@ export default function TeacherTeaching() {
                           )}
                         </td>
                         <td className="py-2.5 text-right">
-                          {student.submitted ? (
+                          {gradingTask.status === '已取消' ? '—' : student.submitted ? (
                             <button
                               onClick={() => alert(`正在调取 [${student.name}] 的在线实训实验记录与代码...`)}
                               className="text-blue-600 hover:text-blue-800 font-medium cursor-pointer"

@@ -1,4 +1,5 @@
 import React from 'react';
+import { resources } from './tenantResources';
 import { Activity, Database, BarChart2, Clock, FileText, Users, PieChart, TrendingDown } from 'lucide-react';
 import {
   LineChart,
@@ -81,8 +82,8 @@ const ResourceCard = ({
           <span className="text-sm font-medium">{title}</span>
           <Icon className={`w-4 h-4 ${iconColor}`} />
         </div>
-        <div className="flex items-baseline space-x-1 mb-4">
-          <span className="text-3xl font-bold text-slate-800 truncate">{remaining.toLocaleString()}</span>
+        <div className="flex flex-wrap items-baseline gap-1 mb-4">
+          <span className={`font-bold text-slate-800 break-all ${remaining >= 1000000 ? 'text-lg 2xl:text-xl' : 'text-3xl'}`}>{remaining.toLocaleString()}</span>
           {unit && <span className="text-sm text-slate-600">{unit}</span>}
           <span className="text-sm text-slate-600">剩余</span>
         </div>
@@ -96,7 +97,7 @@ const ResourceCard = ({
         </div>
       </div>
       
-      <div className="relative w-28 h-28 flex-shrink-0">
+      <div className="relative w-20 h-20 2xl:w-24 2xl:h-24 flex-shrink-0">
         <svg className="w-full h-full transform -rotate-90" viewBox="0 0 100 100">
           <circle
             cx="50"
@@ -196,7 +197,7 @@ export default function TenantResourceOverview({ tenantType = 'online' }: { tena
   // online tenant
   return (
     <div className="h-full bg-slate-50 overflow-y-auto p-6">
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 lg:grid-cols-2 gap-4 mb-6">
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
         <ResourceCard 
           title="账号数量"
           icon={Users}
@@ -212,33 +213,22 @@ export default function TenantResourceOverview({ tenantType = 'online' }: { tena
           title="Token (词元) 数量"
           icon={Activity}
           iconColor="text-blue-500"
-          remaining={8153956}
-          total={15000000}
-          used={6846044}
+          {...resources.token}
           unit=""
-          percentage={54}
           color="#3b82f6"
         />
         <ResourceCard 
           title="实验时长"
           icon={Clock}
           iconColor="text-emerald-500"
-          remaining={4500}
-          total={6000}
-          used={1500}
-          unit="分钟"
-          percentage={75}
+          {...resources.duration}
           color="#10b981"
         />
         <ResourceCard 
           title="PPT 生成次数"
           icon={FileText}
           iconColor="text-purple-500"
-          remaining={4}
-          total={5}
-          used={1}
-          unit="次"
-          percentage={80}
+          {...resources.ppt}
           color="#a855f7"
         />
       </div>
